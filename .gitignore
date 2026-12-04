@@ -1,0 +1,16 @@
+# Data (too big for git, documented in README instead)
+Police_records/
+Police_records.zip
+data/
+local/
+
+# Windows download markers
+*:Zone.Identifier
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Secrets / local config
+.env

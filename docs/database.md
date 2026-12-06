@@ -305,8 +305,8 @@ Täielik kvaliteediprobleemide kirjeldus tuleb faili `docs/data_quality.md`.
 
 ## Avatud otsused
 
-Otsustamata tõlgendused (süüdistuse määratlus) on kirjas README peatükis
-„Andmekvaliteet“.
+Tõlgendused (tulemus enne kuritegu, süüdistuse määratlus) on otsustatud ja
+kirjas README peatükis „Andmekvaliteet“.
 
 **Otsustatud:** korduval impordil asendatakse failis olevate kuude andmed
 tervikuna (kustuta + lisa samas transaktsioonis). Nii jõuavad core'i ka allika

@@ -173,7 +173,7 @@ Viis küsimust on vaadetena `reporting` skeemis (`sql/init/06_reporting_analysis
 |---|---|
 | 1. Kuriteod kuude, piirkondade ja liikide lõikes | `reporting.crime_by_month_area_type` |
 | 2. Muutus võrreldes eelmise aasta sama kuuga | `reporting.crime_yoy_by_month`, `reporting.crime_yoy_by_month_type` |
-| 3. Süüdistuseni jõudnud identifikaatoriga kuritegude osakaal | `reporting.charge_rate_by_crime_type`, `reporting.charge_rate_by_month` |
+| 3. Süüdistuseni jõudnud identifikaatoriga kuritegude osakaal | `reporting.charge_rate_by_crime_type`, `reporting.charge_rate_by_month` (süüdistatud kuriteod: `reporting.crime_charged`) |
 | 4. Keskmine aeg registreerimisest esimese menetlustulemuseni | `reporting.time_to_first_outcome` |
 | 5. Vahistamisega lõppenud läbiotsimiste osakaal eesmärgi järgi | `reporting.search_arrest_rate_by_object` |
 
@@ -200,7 +200,11 @@ Tõlgendused:
   Asukohata kuriteod on piirkonnas `(teadmata)`.
 - **Mitme liigiga kuritegu** loetakse iga liigi all. Kuritegude koguarv on vaates
   `crime_yoy_by_month`.
-- **Süüdistus** tähendab tulemust `Suspect charged` või `Suspect charged as part of another case`.
+- **Süüdistus** tähendab tulemust `Suspect charged` või `Suspect charged as part
+  of another case` või kohtulahendit (nt `Offender sent to prison`), mis on
+  saadud registreerimise kuul või hiljem, sest kohtusse jõuab ainult
+  süüdistusega kuritegu. Süüdistatud kuriteod on vaates `reporting.crime_charged`.
+  Kohtulahendi reegel ei muuda praegu tulemust (vt [Andmekvaliteet](#lähteandmetes-leitud-probleemid), probleem 10).
 - **Aeg esimese tulemuseni** on kuudes, sest andmed on kuu täpsusega. Arvesse
   lähevad ainult registreerimise kuul või hiljem saadud tulemused; varasemad on
   valesti sobitatud kohtulahendid (vt [Andmekvaliteet](#tulemus-enne-kuriteo-registreerimist)).
@@ -325,7 +329,7 @@ Arvud on kolme lähtefaili täislaadimisest.
 | 7 | Tänavanimi suurtähtedes (`STONE BUILDINGS` ja `Stone Buildings` samas punktis) | 31% ridadest | sama punkti kohta eelistatakse tavalist kirjapilti | Üks punkt, üks nimi. Alles jäi 223 suurtähtedes nime (nt teenumbrid `A3`), millel muud kuju polnud. | otsustatud |
 | 8 | Menetlustulemus, mille kuritegu andmetes pole | 30 046 tulemust (24 032 kuritegu) | jäetakse alles; välisvõtit kuriteole pole; `reporting.data_quality_summary` | 75% neist on andmete esimese 3 kuu tulemused: kuriteod on registreeritud enne 2014-06. | otsustatud |
 | 9 | Menetlustulemus on dateeritud enne kuriteo registreerimist | 848 tulemust (832 kuritegu, 0,06% tulemusega kuritegudest), 1 kuni 13 kuud varem | küsimuses 4 arvestatakse ainult registreerimise kuul või hiljem saadud tulemusi; tulemused jäävad core'i alles | Varased tulemused on valesti sobitatud kohtulahendid (vt [allpool](#tulemus-enne-kuriteo-registreerimist)). Kõigil 832 kuriteol on ka hilisem tulemus, seega ükski kuritegu küsimusest 4 välja ei jää. | otsustatud |
-| 10 | Süüdistuse tõlgendus (küsimus 3) | kohtulahendiga kuriteod ilma süüdistuseta: 2 273 (0,1%) | **Praegu:** süüdistus = `Suspect charged` või `Suspect charged as part of another case` | 98,5% kohtulahendiga kuritegudest on ka süüdistuse tulemus. Ülejäänud said süüdistuse tõenäoliselt enne andmete algust. Võimalus: lugeda süüdistuseks ka kohtulahendid (`Offender sent to prison`, `Defendant found not guilty` jt). | **otsustamata** |
+| 10 | Süüdistuse tõlgendus (küsimus 3) | 2 273 kohtulahendiga kuritegu ilma süüdistuse tulemuseta | süüdistus = `Suspect charged`, `Suspect charged as part of another case` **või** kohtulahend registreerimise kuul või hiljem | Kohtusse jõuab ainult süüdistusega kuritegu. Kõik 2 273 süüdistuseta kohtulahendiga kuritegu on registreeritud enne andmete algust: neid kuritegude failis ei ole ja nende tulemused on andmete alguses (2014-06: 810, 2014-07: 384, 2014-08: 236 jne). Süüdistus esitati neile seega enne 2014-06. Kõigil 151 485 kuritegude failis oleval kohtulahendiga kuriteol on ka süüdistuse tulemus, seega lisab kohtulahendi reegel praegu 0 kuritegu ja vastus on 222 593 / 2 141 607 = 10,39%. Reegel tagab, et süüdistus ei jää arvestamata, kui tulevases failis süüdistuse rida puudub. | otsustatud |
 | 11 | `Reported by` ja `Falls within` on kõigil ridadel võrdsed | kõik read | mõlemad säilivad | Metaandmete järgi on neil eri tähendus ja tulevikus võivad need erineda. | otsustatud |
 | 12 | Alati tühjad veerud (`Context`, `Policing operation`) | kõik read | core'i ei kanta, importija kontrollib, et need on tühjad | Metaandmed: *„Currently, for newly added CSVs, this is always empty.“* | otsustatud |
 | 13 | Läbiotsimise eesmärk puudub | 86 467 läbiotsimist (29%) | eesmärk `NULL`, küsimuses 5 rida `(teadmata)` | Väärtust ei saa tuletada. | otsustatud |

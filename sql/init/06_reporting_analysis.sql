@@ -5,7 +5,7 @@
 -- Faili saab uuesti käivitada ka olemasoleval andmebaasil (vaated luuakse uuesti):
 --   psql -f sql/init/06_reporting_analysis.sql
 
-DROP VIEW IF EXISTS reporting.crime_by_month_area_type, reporting.crime_yoy_by_month,
+DROP VIEW IF EXISTS reporting.crime_charged, reporting.crime_by_month_area_type, reporting.crime_yoy_by_month,
     reporting.crime_yoy_by_month_type, reporting.charge_rate_by_crime_type,
     reporting.charge_rate_by_month, reporting.time_to_first_outcome,
     reporting.search_arrest_rate_by_object CASCADE;
@@ -76,22 +76,40 @@ LEFT JOIN m prev ON prev.crime_type = cur.crime_type
 --    esitamiseni?
 -- =========================================================================
 -- Alus: kuriteod, millel on Crime ID (kuritegude failist).
--- Süüdistus: kuriteol on menetlustulemus 'Suspect charged' või
--- 'Suspect charged as part of another case'. Kohtulahendiga kuritegudest on
--- sellisel tulemus 98,5% juhtudest; ülejäänud tõenäoliselt said süüdistuse
--- enne andmete algust.
+-- Süüdistus: kuriteol on menetlustulemus
+--   * 'Suspect charged' või 'Suspect charged as part of another case', või
+--   * kohtulahend (nt 'Offender sent to prison', 'Defendant found not guilty'),
+--     mis on saadud registreerimise kuul või hiljem: kohtusse jõuab ainult
+--     süüdistusega kuritegu. Varasemad kohtulahendid on valesti sobitatud
+--     (README, "Andmekvaliteet", probleem 9).
+-- Praegustes andmetes on kõigil 151 485 kohtulahendiga kuriteol ka süüdistuse
+-- tulemus, seega lisab kohtulahendi reegel 0 kuritegu. Kohtulahendid ilma
+-- süüdistuseta (2 273 kuritegu) kuuluvad kuritegudele, mis registreeriti enne
+-- andmete algust (2014-06) ja mida kuritegude failis ei ole; need ei ole alusesse
+-- arvatud. Reegel tagab, et süüdistus ei jää arvestamata, kui tulevases failis
+-- süüdistuse rida puudub.
 -- NB: viimaste kuude kuritegude menetlus võib veel kesta, seega on nende
 -- osakaal madalam (vt charge_rate_by_month).
+CREATE VIEW reporting.crime_charged AS
+SELECT DISTINCT c.crime_key
+FROM core.crime c
+JOIN core.outcome o           ON o.crime_id = c.crime_id
+JOIN core.outcome_category oc ON oc.outcome_category_id = o.outcome_category_id
+WHERE oc.name IN ('Suspect charged', 'Suspect charged as part of another case')
+   OR (o.month >= c.month
+       AND oc.name IN ('Defendant sent to Crown Court', 'Defendant found not guilty',
+                       'Court case unable to proceed', 'Offender sent to prison',
+                       'Offender given suspended prison sentence',
+                       'Offender given community sentence', 'Offender fined',
+                       'Offender ordered to pay compensation', 'Offender deprived of property',
+                       'Offender given conditional discharge', 'Offender given absolute discharge',
+                       'Offender otherwise dealt with'));
+
 CREATE VIEW reporting.charge_rate_by_crime_type AS
-WITH charged AS (
-    SELECT DISTINCT o.crime_id
-    FROM core.outcome o
-    JOIN core.outcome_category oc ON oc.outcome_category_id = o.outcome_category_id
-    WHERE oc.name IN ('Suspect charged', 'Suspect charged as part of another case')
-), base AS (
-    SELECT c.crime_key, ch.crime_id IS NOT NULL AS is_charged
+WITH base AS (
+    SELECT c.crime_key, ch.crime_key IS NOT NULL AS is_charged
     FROM core.crime c
-    LEFT JOIN charged ch ON ch.crime_id = c.crime_id
+    LEFT JOIN reporting.crime_charged ch ON ch.crime_key = c.crime_key
     WHERE c.crime_id IS NOT NULL
 )
 SELECT '(kõik)'                                                    AS crime_type,
@@ -111,18 +129,12 @@ GROUP BY ct.name;
 
 -- Sama kuriteo registreerimise kuu kaupa.
 CREATE VIEW reporting.charge_rate_by_month AS
-WITH charged AS (
-    SELECT DISTINCT o.crime_id
-    FROM core.outcome o
-    JOIN core.outcome_category oc ON oc.outcome_category_id = o.outcome_category_id
-    WHERE oc.name IN ('Suspect charged', 'Suspect charged as part of another case')
-)
 SELECT c.month,
        count(*)                                                        AS identified_crimes,
-       count(ch.crime_id)                                              AS charged_crimes,
-       round(100.0 * count(ch.crime_id) / count(*), 2)                 AS charge_rate_pct
+       count(ch.crime_key)                                             AS charged_crimes,
+       round(100.0 * count(ch.crime_key) / count(*), 2)                AS charge_rate_pct
 FROM core.crime c
-LEFT JOIN charged ch ON ch.crime_id = c.crime_id
+LEFT JOIN reporting.crime_charged ch ON ch.crime_key = c.crime_key
 WHERE c.crime_id IS NOT NULL
 GROUP BY c.month;
 

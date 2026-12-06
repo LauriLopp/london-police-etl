@@ -133,23 +133,27 @@ GROUP BY c.month;
 -- =========================================================================
 -- Andmed on kuu täpsusega, seega on aeg kuudes: esimese tulemuse kuu miinus
 -- kuriteo kuu (0 = samas kuus). Arvesse lähevad kuriteod, millel on vähemalt
--- üks tulemus. Tulemused, mis on dateeritud enne kuritegu (andmeviga, vt
--- reporting.data_quality_summary), jäetakse välja.
+-- üks tulemus.
+-- Arvestatakse ainult tulemusi, mis on saadud registreerimise kuul või hiljem.
+-- Varasemad tulemused (848 tulemust, 832 kuritegu) on kohtulahendid, mille
+-- justiitsministeerium on PNC andmetest kuriteoga ligikaudselt sobitanud ja mis
+-- kuuluvad tõenäoliselt sama isiku varasema kohtuasja juurde (README,
+-- "Andmekvaliteet", probleem 9). Kõigil neil kuritegudel on ka hilisem tulemus,
+-- seega ükski kuritegu välja ei jää.
 -- NB: andmete lõpus registreeritud kuritegude pikad menetlused ei ole veel
 -- tulemuseni jõudnud, mis vähendab keskmist.
 CREATE VIEW reporting.time_to_first_outcome AS
 WITH first_outcome AS (
-    SELECT crime_id, min(month) AS first_month
-    FROM core.outcome
-    GROUP BY crime_id
-), d AS (
-    SELECT c.crime_key,
-           ((extract(year FROM f.first_month) - extract(year FROM c.month)) * 12
-            + extract(month FROM f.first_month) - extract(month FROM c.month))::int AS months
+    SELECT c.crime_key, min(o.month) AS first_month, c.month AS crime_month
     FROM core.crime c
-    JOIN first_outcome f ON f.crime_id = c.crime_id
+    JOIN core.outcome o ON o.crime_id = c.crime_id
+    WHERE o.month >= c.month
+    GROUP BY c.crime_key, c.month
 ), valid AS (
-    SELECT * FROM d WHERE months >= 0
+    SELECT crime_key,
+           ((extract(year FROM first_month) - extract(year FROM crime_month)) * 12
+            + extract(month FROM first_month) - extract(month FROM crime_month))::int AS months
+    FROM first_outcome
 )
 SELECT '(kõik)'                                                AS crime_type,
        count(*)                                                AS crimes_with_outcome,

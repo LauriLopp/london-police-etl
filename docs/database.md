@@ -285,8 +285,10 @@ Täielik kvaliteediprobleemide kirjeldus tuleb faili `docs/data_quality.md`.
    3. iga konflikt logitakse `ops` skeemi.
 
    Väli on informatiivne: analüüsiküsimused 3 ja 4 kasutavad tabelit `outcome`.
-2. **Tulemus enne kuritegu:** 855 tulemuse kuu on varasem kui kuriteo kuu.
-   Need jäetakse alles ja märgitakse kvaliteediprobleemiks.
+2. **Tulemus enne kuritegu:** 848 tulemuse kuu on varasem kui kuriteo kuu.
+   Need on valesti sobitatud kohtulahendid (README, „Andmekvaliteet“). Need
+   jäetakse core'i alles; küsimuses 4 arvestatakse ainult registreerimise kuul
+   või hiljem saadud tulemusi.
 3. **Asukoht puudub:** 34 678 kuriteol puuduvad koordinaadid ja LSOA ning
    `Location` on `No Location` (tulemustes `No location`). Core'is on
    `location_id` siis `NULL`.
@@ -303,8 +305,8 @@ Täielik kvaliteediprobleemide kirjeldus tuleb faili `docs/data_quality.md`.
 
 ## Avatud otsused
 
-Otsustamata tõlgendused (tulemus enne kuritegu, süüdistuse määratlus) on
-kirjas README peatükis „Andmekvaliteet“.
+Otsustamata tõlgendused (süüdistuse määratlus) on kirjas README peatükis
+„Andmekvaliteet“.
 
 **Otsustatud:** korduval impordil asendatakse failis olevate kuude andmed
 tervikuna (kustuta + lisa samas transaktsioonis). Nii jõuavad core'i ka allika

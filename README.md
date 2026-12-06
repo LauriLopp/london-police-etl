@@ -201,8 +201,9 @@ Tõlgendused:
 - **Mitme liigiga kuritegu** loetakse iga liigi all. Kuritegude koguarv on vaates
   `crime_yoy_by_month`.
 - **Süüdistus** tähendab tulemust `Suspect charged` või `Suspect charged as part of another case`.
-- **Aeg esimese tulemuseni** on kuudes, sest andmed on kuu täpsusega. Tulemused,
-  mis on dateeritud enne kuritegu, jäetakse välja.
+- **Aeg esimese tulemuseni** on kuudes, sest andmed on kuu täpsusega. Arvesse
+  lähevad ainult registreerimise kuul või hiljem saadud tulemused; varasemad on
+  valesti sobitatud kohtulahendid (vt [Andmekvaliteet](#tulemus-enne-kuriteo-registreerimist)).
 - **Vahistamine** tähendab tulemust `Suspect arrested`, **eesmärk** on `Object of search`.
 - Viimaste kuude kuritegude menetlus võib veel kesta, mistõttu on nende
   süüdistuste osakaal madalam ja aeg tulemuseni lühem.
@@ -323,7 +324,7 @@ Arvud on kolme lähtefaili täislaadimisest.
 | 6 | Asukoht väljaspool Londonit | 3 948 kuritegu, 279 omavalitsust (sh Wales) | jäetakse alles, `warning`; piirkond on vastav omavalitsus | Kuriteo registreeris Londoni politsei. Piirkond ei pea olema Londonis. | otsustatud |
 | 7 | Tänavanimi suurtähtedes (`STONE BUILDINGS` ja `Stone Buildings` samas punktis) | 31% ridadest | sama punkti kohta eelistatakse tavalist kirjapilti | Üks punkt, üks nimi. Alles jäi 223 suurtähtedes nime (nt teenumbrid `A3`), millel muud kuju polnud. | otsustatud |
 | 8 | Menetlustulemus, mille kuritegu andmetes pole | 30 046 tulemust (24 032 kuritegu) | jäetakse alles; välisvõtit kuriteole pole; `reporting.data_quality_summary` | 75% neist on andmete esimese 3 kuu tulemused: kuriteod on registreeritud enne 2014-06. | otsustatud |
-| 9 | Menetlustulemus on dateeritud enne kuriteo registreerimist | 848 tulemust (832 kuritegu, 0,06% tulemusega kuritegudest), 1 kuni 13 kuud varem | **Praegu:** küsimuses 4 jäetakse need kuriteod välja | Uurimise tulemus: varased tulemused on **valesti seotud kohtulahendid**. (1) Kõik 848 on kohtulahendid (nt `Offender sent to prison` 374), mitte politsei toimingud. (2) 776 kuriteol on muster „kohtulahend -> `Suspect charged` registreerimise kuul“ ja hilisemat kohtulahendit ei tule (2,1% vs 52,3% tavalistel süüdistusega kuritegudel). (3) Kuritegude failis on nende viimane tulemus `Court result unavailable` 93,7% juhtudest (tavaliselt 19,4%): allikas ise ei loe varast kohtulahendit selle kuriteo tulemuseks. (4) Kohtulahendid seob kuritegudega justiitsministeerium PNC andmetest ligikaudse sobitamisega (36 tunnuste kombinatsiooni, osa ilma kuriteo numbrita: kinnipidamise number, süüteo kood, kuupäev, postiindeks; [MoJ 2012](https://data.police.uk/about/#court-result-matching)). Korduvrikkuja varasema kohtuasja tulemus võib seega sattuda uuele kuriteole; see seletab ka narkootikumide (35% vs 7%), relvade ja „Other crime“ ülekaalu. Ümber kontrollitud: failid ei ole nihkes (sama 36 kuud, juhtumid ühtlaselt kõigis kuudes); kuriteo uuesti registreerimist ei kinnitanud (eelkäija samas kohas 24% vs kontrollgrupis 37%). Päringud: `sql/checks/data_quality_checks.sql` 1d–1f. Võimalused: (a) jätta kuritegu välja (praegu); (b) arvestada ainult registreerimise kuul või hiljem saadud tulemusi (soovitus: varased tulemused ei kuulu tõenäoliselt selle kuriteo juurde, ja kõigil 832 kuriteol on ka selline tulemus); (c) lugeda ajaks 0. Küsimust 3 see ei mõjuta: süüdistus on registreerimise kuul. | **otsustamata** |
+| 9 | Menetlustulemus on dateeritud enne kuriteo registreerimist | 848 tulemust (832 kuritegu, 0,06% tulemusega kuritegudest), 1 kuni 13 kuud varem | küsimuses 4 arvestatakse ainult registreerimise kuul või hiljem saadud tulemusi; tulemused jäävad core'i alles | Varased tulemused on valesti sobitatud kohtulahendid (vt [allpool](#tulemus-enne-kuriteo-registreerimist)). Kõigil 832 kuriteol on ka hilisem tulemus, seega ükski kuritegu küsimusest 4 välja ei jää. | otsustatud |
 | 10 | Süüdistuse tõlgendus (küsimus 3) | kohtulahendiga kuriteod ilma süüdistuseta: 2 273 (0,1%) | **Praegu:** süüdistus = `Suspect charged` või `Suspect charged as part of another case` | 98,5% kohtulahendiga kuritegudest on ka süüdistuse tulemus. Ülejäänud said süüdistuse tõenäoliselt enne andmete algust. Võimalus: lugeda süüdistuseks ka kohtulahendid (`Offender sent to prison`, `Defendant found not guilty` jt). | **otsustamata** |
 | 11 | `Reported by` ja `Falls within` on kõigil ridadel võrdsed | kõik read | mõlemad säilivad | Metaandmete järgi on neil eri tähendus ja tulevikus võivad need erineda. | otsustatud |
 | 12 | Alati tühjad veerud (`Context`, `Policing operation`) | kõik read | core'i ei kanta, importija kontrollib, et need on tühjad | Metaandmed: *„Currently, for newly added CSVs, this is always empty.“* | otsustatud |
@@ -331,6 +332,55 @@ Arvud on kolme lähtefaili täislaadimisest.
 | 14 | Läbiotsimise asukoht puudub | 192 008 läbiotsimist (63%) | asukoht `NULL` | Väärtust ei saa tuletada. Ükski analüüsiküsimus ei kasuta läbiotsimise asukohta. | otsustatud |
 | 15 | Metaandmete veerutüübid on ebausaldusväärsed (koordinaadid `sc:Text`) | kõik failid | tüübid tuletati andmete profileerimisel | Vt `docs/database.md`. | otsustatud |
 | 16 | Allikas võib kuu andmeid parandada või sama kuu korduvalt saata | - | failis olevate kuude andmed asendatakse tervikuna; poolik kuu lükatakse tagasi | Parandused jõuavad core'i ja korduv import ei tekita duplikaate. | otsustatud |
+
+### Tulemus enne kuriteo registreerimist
+
+848 menetlustulemust on dateeritud 1 kuni 13 kuud enne kuriteo registreerimist.
+Uuriti, mis on põhjus.
+
+**Miks see juhtub.** Menetlustulemused tulevad kahest allikast:
+
+- politsei toimingud (nt `Suspect charged`) tulevad otse politsei
+  kuritegude registrist ja on kuriteoga seotud kuriteo numbri kaudu;
+- kohtulahendid (nt `Offender sent to prison`) võtab justiitsministeerium
+  politsei riiklikust andmebaasist (PNC). Ühist identifikaatorit kuriteo ja
+  kohtuasja vahel ei ole, seega seotakse kohtulahend kuriteoga **ligikaudse
+  sobitamise** teel. Sobitamisel on 36 tunnuste kombinatsiooni, millest osa ei
+  kasuta kuriteo numbrit üldse, vaid nt kinnipidamise numbrit, süüteo koodi,
+  kuupäeva ja postiindeksit ([MoJ, *Understanding the Justice Outcome Data*,
+  2012](https://data.police.uk/about/#court-result-matching); data.police.uk
+  järgi on sobitamise edukus 19–97%).
+
+Kui sama isik on varem samas kohas sama süüteo eest süüdi mõistetud, võib tema
+varasema kohtuasja tulemus sattuda uuele kuriteole.
+
+**Mida andmed näitavad.**
+
+- Kõik 848 varast tulemust on kohtulahendid; politsei toiminguid nende hulgas
+  ei ole.
+- 776 kuriteol 832-st on muster „kohtulahend -> `Suspect charged`
+  registreerimise kuul“.
+- Pärast süüdistust tuleb kohtulahend 2,1% neist kuritegudest; tavalistel
+  süüdistusega kuritegudel 52,3%.
+- Kuritegude failis on nende viimane tulemus `Court result unavailable` 93,7%
+  juhtudest; tavaliselt 19,4%. Allikas ise ei loe varast kohtulahendit selle
+  kuriteo tulemuseks.
+- Ülekaalus on korduvrikkujatele tüüpilised liigid: narkootikumid 35% (kõigist
+  tulemusega kuritegudest 7%), `Other crime` 20% (1,7%), relvad 5% (0,8%).
+
+**Ümber lükatud seletused.**
+
+- Failid ei ole teineteise suhtes nihkes: mõlemad katavad samad 36 kuud ja
+  juhtumid jagunevad ühtlaselt kõigi kuude vahel. Nihe mõjutaks sadu tuhandeid
+  ridu, mitte 0,06%.
+- Kuu piir (tulemus kuu lõpus, registreerimine järgmise alguses) ei seleta kuni
+  13-kuust vahet.
+- Kuriteo uuesti registreerimist uue ID-ga ei kinnitanud: sama liigi varasem
+  kuritegu samas kohas leidus 24% juhtudest, kontrollgrupis 37%.
+
+**Käsitlus.** Tulemused jäävad core'i alles: see on allika andmestik ja
+`reporting.data_quality_summary` näitab nende arvu. Küsimuses 4 arvestatakse
+ainult registreerimise kuul või hiljem saadud tulemusi.
 
 ## Projekti struktuur
 

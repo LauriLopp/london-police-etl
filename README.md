@@ -319,7 +319,7 @@ Arvud on kolme lähtefaili täislaadimisest.
 
 | # | Probleem | Ulatus | Käsitlus | Põhjendus | Staatus |
 |---|---|---|---|---|---|
-| 1 | Täpsed duplikaatread | kuriteod ID-ga: 27 951 rida; tulemused: 154 644 rida | eemaldatakse, `info` | Sama kirje mitu korda. | otsustatud |
+| 1 | Täpsed duplikaatread | kuriteod ID-ga: 27 951 rida; tulemused: 154 644 rida | eemaldatakse, iga eemaldatud rida logitakse (`info`) | Sama kirje mitu korda (vt [allpool](#duplikaatide-eemaldamine)). | otsustatud |
 | 2 | Identsed read ilma identifikaatorita | antisotsiaalne käitumine: 322 061 rida; läbiotsimised: 11 765 rida | jäetakse alles | Tõenäoliselt eraldi juhtumid: asukoht on anonüümitud lähima punktini, kuritegude aeg kuu täpsusega, läbiotsimised võivad olla grupi kaupa. Kustutamine alahindaks juhtumite arvu. | otsustatud |
 | 3 | Sama Crime ID mitmel real erineva viimase tulemusega | 64 933 ID-d | päris tulemus eelistatakse vahestaatusele (`Status update unavailable`, `Under investigation`, `Awaiting court outcome`, `Court result unavailable`); muidu faili esimene rida; iga konflikt `warning` | Ridade järjekord failis ei ole ajaline (esimene rida vastas tegelikule viimasele tulemusele 47%, viimane 36% juhtudest). Vahestaatused on täpselt need 4 kategooriat, mida tulemuste failis ei esine. | otsustatud |
 | 4 | Sama Crime ID mitmel real erineva kuriteoliigiga | 18 588 kuritegu | kõik liigid säilivad (`core.crime_crime_type`), `info` | Kombinatsioonid on loogilised (poevargus + vägivald, narkootikumid + relv): üks juhtum, mitu süütegu. Ühe liigi valimine alahindaks osa liike kuni 6%. Liikide kaupa summeerides on summa 0,7% suurem kui kuritegude arv. | otsustatud |
@@ -335,6 +335,46 @@ Arvud on kolme lähtefaili täislaadimisest.
 | 14 | Läbiotsimise asukoht puudub | 192 008 läbiotsimist (63%) | asukoht `NULL` | Väärtust ei saa tuletada. Ükski analüüsiküsimus ei kasuta läbiotsimise asukohta. | otsustatud |
 | 15 | Metaandmete veerutüübid on ebausaldusväärsed (koordinaadid `sc:Text`) | kõik failid | tüübid tuletati andmete profileerimisel | Vt `docs/database.md`. | otsustatud |
 | 16 | Allikas võib kuu andmeid parandada või sama kuu korduvalt saata | - | failis olevate kuude andmed asendatakse tervikuna; poolik kuu lükatakse tagasi | Parandused jõuavad core'i ja korduv import ei tekita duplikaate. | otsustatud |
+
+### Duplikaatide eemaldamine
+
+Andmed on kuu täpsusega ja asukohad on anonüümitud, seega võivad kaks eri
+juhtumit näida identsed. Seetõttu eemaldatakse duplikaate ainult seal, kus
+identifikaator näitab, et tegu on sama kirjega:
+
+| Andmestik | Identsed read | Käsitlus | Põhjendus |
+|---|---|---|---|
+| Kuriteod Crime ID-ga | 27 951 | eemaldatakse | Crime ID on politsei kuriteo numbri räsi: üks ID = üks kuritegu. Kaks eri kuritegu samas kuus ja kohas oleksid eri ID-ga. |
+| Kuriteod ilma ID-ta (antisotsiaalne käitumine) | 322 061 | jäetakse alles | Identifikaator puudub; eri juhtumid samas kuus ja anonüümitud punktis on identsed. |
+| Läbiotsimised | 11 765 | jäetakse alles | Identifikaator puudub; täpse ajaga identsed read võivad olla grupi läbiotsimine. |
+| Menetlustulemused | 154 644 | eemaldatakse | Vt allpool. |
+
+**Menetlustulemused.** Võti on (kuritegu, kuu, tulemus). Teoreetiliselt võib
+kaotsi minna kaks päris tulemust: nt kahele kahtlustatavale samas kuus esitatud
+süüdistus annaks kaks identset rida, sest tulemuste failis isikut ei ole. Andmed
+näitavad aga, et duplikaadid on valdavalt ekspordi viga:
+
+- kõige rohkem duplikaate on tulemusel `Investigation complete; no suspect
+  identified`: 124 462 rida (9,1% selle tulemuse ridadest). Kahtlustatavat pole,
+  seega ei saa need olla mitme kahtlustatava tulemused;
+- sama rida esineb kuni 9+ korda (2 korda: 106 271 rida, 3 korda: 16 184, 4
+  korda: 3 341);
+- süüdistuse ja kohtulahendite duplikaatide osakaal on sama suur või väiksem
+  (`Suspect charged` 7,7%, `Offender sent to prison` 3,4%). Väike osa neist võib
+  olla päris mitme kohtualusega kohtuasi, kuid neid ei saa eristada.
+
+**Mõju.** Analüüsiküsimusi see ei mõjuta: küsimus 3 kontrollib, *kas*
+kuriteol on süüdistus, ja küsimus 4 kasutab *esimese* tulemuse kuud. Kaob ainult
+tulemuste ridade arv, mida ükski küsimus ei kasuta.
+
+**Andmed ei kao.** Iga eemaldatud rida on tabelis `ops.data_issue` (kood
+`duplicate_row`, faili ja rea numbriga), seega saab iga tulemuse esinemiste arvu
+taastada.
+
+**Kaalutud alternatiivid.** (1) Kõik read core'i (asendusvõti +
+järjekorranumber): tulemuste arvud oleksid ~8% suuremad ekspordi vigade võrra.
+(2) Üks rida koos koopiate arvuga (`source_rows`): info on juba olemas
+`ops.data_issue` tabelis. Kumbki ei muudaks analüüsi vastuseid.
 
 ### Tulemus enne kuriteo registreerimist
 

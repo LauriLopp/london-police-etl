@@ -269,8 +269,7 @@ imporditud. Nendega saab kontrollida, et korduv import ei tekita duplikaate.
 
 Andmekvaliteeti kontrollitakse neljal tasandil. Kõik leitud probleemid
 salvestatakse tabelisse `ops.data_issue` (koos rea numbri ja raskusastmega) ning
-need on igakuises impordi aruandes. Probleemide uurimiseks on päringud failis
-`sql/checks/data_quality_checks.sql`.
+need on igakuises impordi aruandes.
 
 | Tasand | Kus | Näited |
 |---|---|---|
@@ -396,8 +395,7 @@ ainult registreerimise kuul või hiljem saadud tulemusi.
 ├── requirements.txt
 ├── sql/
 │   ├── init/                skeemid, tabelid ja aruandluse vaated (andmebaasi esimesel loomisel)
-│   ├── transform/           staging -> core, üks fail andmestiku kohta
-│   └── checks/              andmekvaliteedi probleemide uurimise päringud
+│   └── transform/           staging -> core, üks fail andmestiku kohta
 ├── src/etl/
 │   ├── scheduler.py         ajastaja (app konteineri põhiprotsess)
 │   ├── run_import.py        üks käivitus: incoming/ -> andmebaas -> processed/ või failed/

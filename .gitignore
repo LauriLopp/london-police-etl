@@ -15,3 +15,6 @@ __pycache__/
 # Secrets / local config
 .env
 docs/Esmased_mõtted.txt
+
+# Andmekvaliteedi uurimispäringud (kohalikuks kasutamiseks)
+sql/checks/

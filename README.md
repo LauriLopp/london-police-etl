@@ -357,7 +357,7 @@ näitavad aga, et duplikaadid on valdavalt ekspordi viga:
 - kõige rohkem duplikaate on tulemusel `Investigation complete; no suspect
   identified`: 124 462 rida (9,1% selle tulemuse ridadest). Kahtlustatavat pole,
   seega ei saa need olla mitme kahtlustatava tulemused;
-- sama rida esineb kuni 9+ korda (2 korda: 106 271 rida, 3 korda: 16 184, 4
+- sama rida esineb 2 kuni 9 või enam korda (2 korda: 106 271 rida, 3 korda: 16 184, 4
   korda: 3 341);
 - süüdistuse ja kohtulahendite duplikaatide osakaal on sama suur või väiksem
   (`Suspect charged` 7,7%, `Offender sent to prison` 3,4%). Väike osa neist võib

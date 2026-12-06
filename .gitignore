@@ -1,8 +1,8 @@
-# Data (too big for git, documented in README instead)
-Police_records/
-Police_records.zip
-data/
-local/
+# Andmed liiga suured giti jaoks
+data/**
+!data/**/
+!data/**/.gitkeep
+test_data/
 
 # Windows download markers
 *:Zone.Identifier
@@ -14,3 +14,4 @@ __pycache__/
 
 # Secrets / local config
 .env
+docs/Esmased_mõtted.txt

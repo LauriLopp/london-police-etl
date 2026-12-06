@@ -5,6 +5,9 @@ Käivitab impordi (run_import):
   * seejärel iga kuu ETL_RUN_DAY. päeval kell ETL_RUN_HOUR (UTC), vaikimisi 1. kuupäeval 06:00;
   * demo jaoks iga ETL_INTERVAL_SECONDS sekundi järel, kui see on määratud.
 
+Pärast iga käivitust salvestatakse jooksva kuu impordi aruanne
+(data/reports/import_report_YYYY-MM.md).
+
 Kui import ebaõnnestub erindiga (nt andmebaas pole kättesaadav), proovitakse
 uuesti ETL_RETRY_SECONDS pärast, mitte alles järgmisel kuul.
 """
@@ -18,6 +21,8 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from .config import INTERVAL_SECONDS, RETRY_SECONDS, RUN_DAY, RUN_HOUR
+from .db import connect
+from .report import save_report
 from .run_import import run_import
 
 log = logging.getLogger("etl")
@@ -56,6 +61,10 @@ def main() -> None:
     while True:
         try:
             run_import("scheduled")
+            # Jooksva kuu aruanne uuendatakse pärast iga käivitust.
+            month = datetime.now(timezone.utc).strftime("%Y-%m")
+            with connect() as conn:
+                log.info("Aruanne: %s", save_report(conn, month))
             when = next_run(datetime.now(timezone.utc))
         except Exception:
             log.exception("Import ebaõnnestus, proovin uuesti %d s pärast", RETRY_SECONDS)

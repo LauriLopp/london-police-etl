@@ -29,3 +29,6 @@ INTERVAL_SECONDS = int(os.environ.get("ETL_INTERVAL_SECONDS") or 0)
 # Kui import ebaõnnestub (nt andmebaas pole kättesaadav), proovitakse uuesti
 # selle aja pärast, mitte alles järgmisel kuul.
 RETRY_SECONDS = int(os.environ.get("ETL_RETRY_SECONDS", "300"))
+
+# Igakuised impordi aruanded (etl.report).
+REPORTS_DIR = DATA_DIR / "reports"

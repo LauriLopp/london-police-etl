@@ -7,8 +7,8 @@ automaatselt ning valmistab andmed analüüsiks ette.
 
 > **Seis:** töö käib. Valmis on Dockeri keskkond, andmebaasi struktuur
 > (staging, core, ops), import koos faili- ja kirjetaseme kontrollidega,
-> staging -> core transform ning igakuine ajastatud import. Aruandlus ja
-> analüüsipäringud on tegemisel.
+> staging -> core transform, igakuine ajastatud import ja impordi aruandlus.
+> Analüüsipäringud on tegemisel.
 
 ## Sisukord
 
@@ -135,8 +135,32 @@ docker compose exec app python -m etl.run_import
 | Vigane fail | `echo "foo,bar" > data/incoming/x.csv` + `run_import` | fail `failed/` kaustas, põhjus `ops.data_issue` tabelis |
 | Andmebaas maas | `docker compose stop db`, oota, `docker compose start db` | ajastaja proovib uuesti, failid imporditakse |
 
-Impordi tulemused: `ops.import_run` (käivitused), `ops.import_file` (failid),
-`ops.data_issue` (kvaliteediprobleemid).
+### 5. Impordi aruanne
+
+Igakuine ülevaade impordi tulemustest: käivitused, failid, imporditud andmete
+maht, andmekvaliteedi probleemid ja vead.
+
+```bash
+docker compose exec app python -m etl.report            # jooksev kuu
+docker compose exec app python -m etl.report 2026-12    # valitud kuu
+```
+
+Ajastaja salvestab jooksva kuu aruande pärast iga käivitust faili
+`data/reports/import_report_YYYY-MM.md`.
+
+Aruanne põhineb `reporting` skeemi vaadetel, mida saab ka otse pärida:
+
+| Vaade | Sisu |
+|---|---|
+| `reporting.import_monthly_summary` | kuu kokkuvõte: käivitused, failid, read, lisatud read, hoiatused |
+| `reporting.import_file_summary` | iga fail: staatus, andmete kuud, read, lisatud, juba olemas, tagasi lükatud, kestus |
+| `reporting.import_issue_summary` | kvaliteediprobleemid kuu, andmestiku, koodi ja raskusastme kaupa |
+| `reporting.import_errors` | ebaõnnestunud failid ja katkenud käivitused |
+| `reporting.core_volume_by_month` | andmemaht core'is andmete kuu kaupa (puuduvate kuude tuvastamiseks) |
+| `reporting.data_quality_summary` | andmestike vahelised kontrollid (nt tulemus ilma kuriteota, tulemus enne kuritegu) |
+
+Üksikasjad on tabelites `ops.import_run` (käivitused), `ops.import_file` (failid)
+ja `ops.data_issue` (probleemid koos rea numbritega).
 
 ### Testid
 
@@ -200,12 +224,13 @@ imporditud. Nendega saab kontrollida, et korduv import ei tekita duplikaate.
 ├── .env.example             keskkonnamuutujate näidis
 ├── requirements.txt
 ├── sql/
-│   ├── init/                skeemid ja tabelid (käivitatakse andmebaasi esimesel loomisel)
+│   ├── init/                skeemid, tabelid ja aruandluse vaated (andmebaasi esimesel loomisel)
 │   └── transform/           staging -> core, üks fail andmestiku kohta
 ├── src/etl/
 │   ├── scheduler.py         ajastaja (app konteineri põhiprotsess)
 │   ├── run_import.py        üks käivitus: incoming/ -> andmebaas -> processed/ või failed/
 │   ├── load_file.py         ühe faili import: kontroll -> staging -> core
+│   ├── report.py            igakuine impordi aruanne
 │   ├── file_checks.py       failitaseme kontrollid
 │   ├── row_checks.py        kirjetaseme kontrollid
 │   ├── staging.py           CSV laadimine staging'usse
@@ -220,7 +245,8 @@ imporditud. Nendega saab kontrollida, et korduv import ei tekita duplikaate.
 │   ├── upcoming/            kuupõhised failid, mis ootavad "saabumist"
 │   ├── incoming/            importija postkast
 │   ├── processed/           edukalt imporditud failid
-│   └── failed/              failid, mida ei õnnestunud importida
+│   ├── failed/              failid, mida ei õnnestunud importida
+│   └── reports/             igakuised impordi aruanded
 └── docs/                    dokumentatsioon (sh database.md) ja lähteandmete metaandmed
 ```
 

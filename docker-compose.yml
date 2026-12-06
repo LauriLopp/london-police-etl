@@ -25,13 +25,19 @@ services:
       PGDATABASE: ${POSTGRES_DB:-police}
       PGUSER: ${POSTGRES_USER:-etl}
       PGPASSWORD: ${POSTGRES_PASSWORD:-etl}
+      # Ajastus (vt .env.example). Tühi ETL_INTERVAL_SECONDS = igakuine ajastus.
+      ETL_RUN_DAY: ${ETL_RUN_DAY:-1}
+      ETL_RUN_HOUR: ${ETL_RUN_HOUR:-6}
+      ETL_INTERVAL_SECONDS: ${ETL_INTERVAL_SECONDS:-}
+      ETL_RETRY_SECONDS: ${ETL_RETRY_SECONDS:-300}
     volumes:
       - .:/app
     depends_on:
       db:
         condition: service_healthy
-    # Ajutine: hiljem asendab selle igakuine ajastaja (scheduler).
-    command: ["sleep", "infinity"]
+    # Ajastaja: impordib incoming/ kausta failid käivitumisel ja seejärel kord kuus.
+    command: ["python", "-m", "etl.scheduler"]
+    restart: unless-stopped
 
 volumes:
   pgdata:

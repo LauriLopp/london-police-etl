@@ -9,7 +9,7 @@ import pytest
 
 from etl.datasets import OUTCOMES, STOP_SEARCH, STREET
 from etl.file_checks import FileCheckError, detect_dataset, inspect_file, read_header
-from etl.row_checks import REJECTED, WARNING, check_outcomes, check_stop_search, check_street
+from etl.row_checks import INFO, REJECTED, WARNING, check_outcomes, check_stop_search, check_street
 
 CRIME_ID = "324a40f7da5f81b2f6c96bc6fe3e300173782e3342f40921c53fb7dd3c5fec2d"
 
@@ -82,8 +82,13 @@ def test_street_rejections(overrides, code):
     assert code in codes(check_street(street_row(**overrides)), REJECTED)
 
 
+def test_street_outside_london_is_info():
+    issues = check_street(street_row(**{"LSOA name": "Basildon 001A"}))
+    assert "outside_london" in codes(issues, INFO)
+    assert not codes(issues, REJECTED) and not codes(issues, WARNING)
+
+
 @pytest.mark.parametrize("overrides, code", [
-    ({"LSOA name": "Basildon 001A"}, "outside_london"),
     ({"Crime type": "Alien abduction"}, "unknown_category"),
     ({"Context": "lisainfo"}, "unexpected_value"),
     ({"Crime ID": ""}, "missing_crime_id"),            # ID puudub, kuid liik ei ole ASB

@@ -153,7 +153,7 @@ def _lsoa(row: dict) -> list[Issue]:
         return [Issue("invalid_lsoa", REJECTED, "LSOA name",
                       f"LSOA nimi ei ole kujul 'omavalitsus 000A': '{name}'")]
     if m["authority"] not in LONDON_AUTHORITIES:
-        return [Issue("outside_london", WARNING, "LSOA name",
+        return [Issue("outside_london", INFO, "LSOA name",
                       f"Asukoht väljaspool Londonit: {m['authority']}")]
     return []
 

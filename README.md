@@ -7,8 +7,8 @@ automaatselt ning valmistab andmed analüüsiks ette.
 
 > **Seis:** töö käib. Valmis on Dockeri keskkond, andmebaasi struktuur
 > (staging, core, ops), import koos faili- ja kirjetaseme kontrollidega,
-> staging -> core transform, igakuine ajastatud import ja impordi aruandlus.
-> Analüüsipäringud on tegemisel.
+> staging -> core transform, igakuine ajastatud import, impordi aruandlus ja
+> analüüsivaated.
 
 ## Sisukord
 
@@ -161,6 +161,48 @@ Aruanne põhineb `reporting` skeemi vaadetel, mida saab ka otse pärida:
 
 Üksikasjad on tabelites `ops.import_run` (käivitused), `ops.import_file` (failid)
 ja `ops.data_issue` (probleemid koos rea numbritega).
+
+### 6. Analüüsipäringud
+
+Viis küsimust on vaadetena `reporting` skeemis (`sql/init/06_reporting_analysis.sql`):
+
+| Küsimus | Vaade |
+|---|---|
+| 1. Kuriteod kuude, piirkondade ja liikide lõikes | `reporting.crime_by_month_area_type` |
+| 2. Muutus võrreldes eelmise aasta sama kuuga | `reporting.crime_yoy_by_month`, `reporting.crime_yoy_by_month_type` |
+| 3. Süüdistuseni jõudnud identifikaatoriga kuritegude osakaal | `reporting.charge_rate_by_crime_type`, `reporting.charge_rate_by_month` |
+| 4. Keskmine aeg registreerimisest esimese menetlustulemuseni | `reporting.time_to_first_outcome` |
+| 5. Vahistamisega lõppenud läbiotsimiste osakaal eesmärgi järgi | `reporting.search_arrest_rate_by_object` |
+
+Näited:
+
+```sql
+-- 1. Westminsteri vargused 2016. aastal
+SELECT * FROM reporting.crime_by_month_area_type
+WHERE area = 'Westminster' AND crime_type = 'Other theft' AND month >= '2016-01-01' AND month < '2017-01-01'
+ORDER BY month;
+
+-- 2. Kõik kuud koos muutusega
+SELECT * FROM reporting.crime_yoy_by_month ORDER BY month;
+
+-- 3.–5. Kokkuvõte ja liigid
+SELECT * FROM reporting.charge_rate_by_crime_type ORDER BY identified_crimes DESC;
+SELECT * FROM reporting.time_to_first_outcome ORDER BY crimes_with_outcome DESC;
+SELECT * FROM reporting.search_arrest_rate_by_object ORDER BY searches DESC;
+```
+
+Tõlgendused:
+
+- **Piirkond** on omavalitsus (Londonis linnaosa), mis tuletatakse LSOA nimest.
+  Asukohata kuriteod on piirkonnas `(teadmata)`.
+- **Mitme liigiga kuritegu** loetakse iga liigi all. Kuritegude koguarv on vaates
+  `crime_yoy_by_month`.
+- **Süüdistus** tähendab tulemust `Suspect charged` või `Suspect charged as part of another case`.
+- **Aeg esimese tulemuseni** on kuudes, sest andmed on kuu täpsusega. Tulemused,
+  mis on dateeritud enne kuritegu, jäetakse välja.
+- **Vahistamine** tähendab tulemust `Suspect arrested`, **eesmärk** on `Object of search`.
+- Viimaste kuude kuritegude menetlus võib veel kesta, mistõttu on nende
+  süüdistuste osakaal madalam ja aeg tulemuseni lühem.
 
 ### Testid
 

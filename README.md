@@ -119,7 +119,7 @@ docker compose exec app python -m etl.run_import                  # käivita koh
 Ilma teise käsuta impordib ajastaja failid järgmisel ajastatud käivitusel.
 Demo jaoks saab ajastuse lühendada: `ETL_INTERVAL_SECONDS=30 docker compose up -d app`.
 
-**Kõik andmed korraga** (originaalfailid, ~5 mln rida, umbes 13 minutit):
+**Kõik andmed korraga** (originaalfailid, ~5 mln rida, umbes 15 minutit):
 
 ```bash
 cp data/source/Police_records/*.csv data/incoming/
@@ -155,12 +155,12 @@ Aruanne põhineb `reporting` skeemi vaadetel, mida saab ka otse pärida:
 
 | Vaade | Sisu |
 |---|---|
-| `reporting.import_monthly_summary` | kuu kokkuvõte: käivitused, failid, read, lisatud read, hoiatused |
-| `reporting.import_file_summary` | iga fail: staatus, andmete kuud, read, lisatud, juba olemas, tagasi lükatud, kestus |
+| `reporting.import_monthly_summary` | kuu kokkuvõte: käivitused, failid, read, lisatud ja asendatud read, hoiatused |
+| `reporting.import_file_summary` | iga fail: staatus, andmete kuud, read, lisatud, asendatud, vahele jäetud, tagasi lükatud, kestus |
 | `reporting.import_issue_summary` | kvaliteediprobleemid kuu, andmestiku, koodi ja raskusastme kaupa |
 | `reporting.import_errors` | ebaõnnestunud failid ja katkenud käivitused |
 | `reporting.core_volume_by_month` | andmemaht core'is andmete kuu kaupa (puuduvate kuude tuvastamiseks) |
-| `reporting.data_quality_summary` | andmestike vahelised kontrollid (nt tulemus ilma kuriteota, tulemus enne kuritegu) |
+| `reporting.data_quality_summary` | andmestike vahelised kontrollid (nt tulemus ilma kuriteota, tulemus enne kuritegu; vt [data_quality.md](docs/data_quality.md)) |
 
 Üksikasjad on tabelites `ops.import_run` (käivitused), `ops.import_file` (failid)
 ja `ops.data_issue` (probleemid koos rea numbritega).
@@ -173,7 +173,7 @@ Viis küsimust on vaadetena `reporting` skeemis (`sql/init/06_reporting_analysis
 |---|---|
 | 1. Kuriteod kuude, piirkondade ja liikide lõikes | `reporting.crime_by_month_area_type` |
 | 2. Muutus võrreldes eelmise aasta sama kuuga | `reporting.crime_yoy_by_month`, `reporting.crime_yoy_by_month_type` |
-| 3. Süüdistuseni jõudnud identifikaatoriga kuritegude osakaal | `reporting.charge_rate_by_crime_type`, `reporting.charge_rate_by_month` (süüdistatud kuriteod: `reporting.crime_charged`) |
+| 3. Süüdistuseni jõudnud identifikaatoriga kuritegude osakaal | `reporting.charge_rate_by_crime_type`, `reporting.charge_rate_by_month` |
 | 4. Keskmine aeg registreerimisest esimese menetlustulemuseni | `reporting.time_to_first_outcome` |
 | 5. Vahistamisega lõppenud läbiotsimiste osakaal eesmärgi järgi | `reporting.search_arrest_rate_by_object` |
 
@@ -201,13 +201,10 @@ Tõlgendused:
 - **Mitme liigiga kuritegu** loetakse iga liigi all. Kuritegude koguarv on vaates
   `crime_yoy_by_month`.
 - **Süüdistus** tähendab tulemust `Suspect charged` või `Suspect charged as part
-  of another case` või kohtulahendit (nt `Offender sent to prison`), mis on
-  saadud registreerimise kuul või hiljem, sest kohtusse jõuab ainult
-  süüdistusega kuritegu. Süüdistatud kuriteod on vaates `reporting.crime_charged`.
-  Kohtulahendi reegel ei muuda praegu tulemust (vt [Andmekvaliteet](#lähteandmetes-leitud-probleemid), probleem 10).
+  of another case`.
 - **Aeg esimese tulemuseni** on kuudes, sest andmed on kuu täpsusega. Arvesse
   lähevad ainult registreerimise kuul või hiljem saadud tulemused; varasemad on
-  valesti sobitatud kohtulahendid (vt [Andmekvaliteet](#tulemus-enne-kuriteo-registreerimist)).
+  valesti sobitatud kohtulahendid (vt [Tulemus enne kuriteo registreerimist](docs/data_quality.md#tulemus-enne-kuriteo-registreerimist)).
 - **Vahistamine** tähendab tulemust `Suspect arrested`, **eesmärk** on `Object of search`.
 - Viimaste kuude kuritegude menetlus võib veel kesta, mistõttu on nende
   süüdistuste osakaal madalam ja aeg tulemuseni lühem.
@@ -231,7 +228,7 @@ docker compose up -d
 
 Kolm CSV-faili Kaggle'i andmestikust "London Police Records" (Home Office'i
 andmed, perioodi 2014–2017 hetktõmmis). Metaandmed asuvad failis
-`docs/london-police-records-metadata.json`.
+[`docs/london-police-records-metadata.json`](docs/london-police-records-metadata.json).
 
 | Fail | Ridu | Periood | Sisu |
 |---|---:|---|---|
@@ -268,162 +265,35 @@ imporditud. Nendega saab kontrollida, et korduv import ei tekita duplikaate.
 ## Andmekvaliteet
 
 Andmekvaliteeti kontrollitakse neljal tasandil. Kõik leitud probleemid
-salvestatakse tabelisse `ops.data_issue` (koos rea numbri ja raskusastmega) ning
-need on igakuises impordi aruandes.
+salvestatakse tabelisse `ops.data_issue` (koos faili, rea numbri ja
+raskusastmega) ning need on igakuises impordi aruandes.
 
 | Tasand | Kus | Näited |
 |---|---|---|
-| Fail | Python, `file_checks.py`, `load_file.py` | päis, kodeering, tühi fail, juba imporditud fail, liiga palju vigaseid ridu, poolik kuu |
+| Fail | Python, `file_checks.py`, `load_file.py` | päis, kodeering, tühi fail, juba imporditud fail, üle 10% vigaseid ridu, poolik kuu |
 | Kirje | Python, `row_checks.py` | kohustuslikud väljad, kuupäevad, koordinaadid, LSOA, identifikaator, tundmatud väärtused |
 | Ridade vahel | SQL, `sql/transform/*.sql` | duplikaadid, vastuolud sama Crime ID ridade vahel |
 | Andmestike vahel | SQL, `reporting.data_quality_summary` | tulemus ilma kuriteota, tulemus enne kuritegu |
 
-Raskusastmed:
+Raskusastmed: `rejected` (rida ei jõua core'i), `warning` (rida jõuab core'i,
+väärtus vajab tähelepanu), `info` (teadaolev omadus, nt eemaldatud duplikaat).
 
-- `rejected`: rida ei jõua core'i;
-- `warning`: rida jõuab core'i, kuid väärtus vajab tähelepanu;
-- `info`: teadaolev omadus, nt eemaldatud duplikaat.
+Lähteandmetes ühtegi rida tagasi ei lükatud, kuid leiti 15 probleemi.
+Olulisemad otsused:
 
-### Failitaseme kontrollid
+- **Duplikaadid** eemaldatakse ainult seal, kus identifikaator näitab, et tegu
+  on sama kirjega (kuriteod Crime ID-ga, menetlustulemused). Identsed read ilma
+  identifikaatorita jäetakse alles, sest aeg on kuu täpsusega ja asukoht
+  anonüümitud.
+- **Sama Crime ID mitmel real:** viimase tulemusena eelistatakse päris tulemust
+  vahestaatusele; kõik kuriteoliigid säilivad (`core.crime_crime_type`).
+- **Tulemus enne kuriteo registreerimist** (848 tulemust) on valesti sobitatud
+  kohtulahend; küsimuses 4 seda ei arvestata.
+- **Korduv import** asendab failis olevate kuude andmed; poolik kuu lükatakse
+  tagasi.
 
-| Kontroll | Käsitlus | Põhjendus |
-|---|---|---|
-| Fail on tühi, ainult päis või ei ole UTF-8 | fail -> `failed/` | Faili ei saa lugeda. |
-| Päis ei vasta ühelegi andmestikule, veerg puudub või on üleliigne | fail -> `failed/` | Puuduv veerg tähendaks andmete kadu, lisaveerg muutunud lähteformaati. Veergude järjekord võib erineda. |
-| Sama sisuga (MD5) fail on juba imporditud | vahele, fail -> `processed/` | Fail on töödeldud, uut infot pole. |
-| Üle 10% ridadest lükatakse tagasi | fail -> `failed/` | Nii palju vigu viitab vigasele failile, mitte üksikutele vigastele kirjetele. Piir: `ETL_MAX_REJECTED_SHARE`. |
-| Kuu kohta on alla 50% senistest ridadest | fail -> `failed/` | Kuu andmed asendatakse tervikuna; poolik fail ei tohi kustutada terviklikku kuud. Piir: `ETL_MIN_MONTH_SHARE`. |
-
-### Kirjetaseme kontrollid
-
-| Kontroll | Raskus | Põhjendus |
-|---|---|---|
-| Kohustuslik väli puudub (kuu, politsei, kuriteo liik; tulemuste Crime ID; läbiotsimise tüüp, aeg, tulemus) | rejected | Ilma nendeta ei saa rida analüüsis kasutada. |
-| Vigane kuu, kuupäev või ajavöönd, tulevikukuupäev | rejected | Aeg on kõigi analüüside alus. |
-| Vigane Crime ID (mitte 64 kuueteistkümnendmärki) | rejected | Crime ID on võti. |
-| Koordinaat ei ole arv, on väljaspool Suurbritanniat või ainult üks koordinaat | rejected | Vigane asukoht. |
-| Vigane LSOA kood või nimi, ainult kood või ainult nimi | rejected | Vigane asukoht. |
-| Veergude arv ei klapi | rejected | Rida on katki. |
-| Tõeväärtus ei ole `True`/`False` | rejected | Vigane väärtus. |
-| Tundmatu kategooria (nt uus kuriteoliik) | warning | Uus väärtus ei ole viga, kuid tähendab muutust allikas; see lisatakse klassifikaatorisse. |
-| Asukoht väljaspool Londonit | info | Kuriteo registreeris Londoni politsei, rida jäetakse alles. Teadaolev ja stabiilne omadus (~0,1% ridadest); järsk kasv viitaks teise piirkonna failile. |
-| Alati tühjas veerus (`Context`, `Policing operation`) on väärtus | warning | Veerg ei jõua core'i; väärtuse ilmumine tähendab, et andmed läheksid kaotsi. |
-| Crime ID puudub, kuid liik ei ole antisotsiaalne käitumine | warning | Identifikaator puudub tavaliselt ainult antisotsiaalsel käitumisel. |
-
-Lähteandmetes ühtegi rida tagasi ei lükatud. Kontrollide toimimist näitavad
-testid (`tests/test_checks.py`) ja README testistsenaariumid.
-
-### Lähteandmetes leitud probleemid
-
-Arvud on kolme lähtefaili täislaadimisest.
-
-| # | Probleem | Ulatus | Käsitlus | Põhjendus | Staatus |
-|---|---|---|---|---|---|
-| 1 | Täpsed duplikaatread | kuriteod ID-ga: 27 951 rida; tulemused: 154 644 rida | eemaldatakse, iga eemaldatud rida logitakse (`info`) | Sama kirje mitu korda (vt [allpool](#duplikaatide-eemaldamine)). | otsustatud |
-| 2 | Identsed read ilma identifikaatorita | antisotsiaalne käitumine: 322 061 rida; läbiotsimised: 11 765 rida | jäetakse alles | Tõenäoliselt eraldi juhtumid: asukoht on anonüümitud lähima punktini, kuritegude aeg kuu täpsusega, läbiotsimised võivad olla grupi kaupa. Kustutamine alahindaks juhtumite arvu. | otsustatud |
-| 3 | Sama Crime ID mitmel real erineva viimase tulemusega | 64 933 ID-d | päris tulemus eelistatakse vahestaatusele (`Status update unavailable`, `Under investigation`, `Awaiting court outcome`, `Court result unavailable`); muidu faili esimene rida; iga konflikt `warning` | Ridade järjekord failis ei ole ajaline (esimene rida vastas tegelikule viimasele tulemusele 47%, viimane 36% juhtudest). Vahestaatused on täpselt need 4 kategooriat, mida tulemuste failis ei esine. | otsustatud |
-| 4 | Sama Crime ID mitmel real erineva kuriteoliigiga | 18 588 kuritegu | kõik liigid säilivad (`core.crime_crime_type`), `info` | Kombinatsioonid on loogilised (poevargus + vägivald, narkootikumid + relv): üks juhtum, mitu süütegu. Ühe liigi valimine alahindaks osa liike kuni 6%. Liikide kaupa summeerides on summa 0,7% suurem kui kuritegude arv. | otsustatud |
-| 5 | Asukoht puudub (`No Location`) | 34 678 rida (33 408 kuritegu) | asukoht `NULL`, analüüsis piirkond `(teadmata)` | Kuritegu on toimunud, ainult asukoht on teadmata. | otsustatud |
-| 6 | Asukoht väljaspool Londonit | 3 948 kuritegu, 279 omavalitsust (sh Wales) | jäetakse alles, `info`; piirkond on vastav omavalitsus | Kuriteo registreeris Londoni politsei. Piirkond ei pea olema Londonis. Enamik on vahetult Londoni piiri taga (Spelthorne 343, Epping Forest 284, Elmbridge 159), tõenäoliselt piiriäärsed juhtumid või anonüümimisel nihutatud asukohad. | otsustatud |
-| 7 | Tänavanimi suurtähtedes (`STONE BUILDINGS` ja `Stone Buildings` samas punktis) | 31% ridadest | sama punkti kohta eelistatakse tavalist kirjapilti | Üks punkt, üks nimi. Alles jäi 223 suurtähtedes nime (nt teenumbrid `A3`), millel muud kuju polnud. | otsustatud |
-| 8 | Menetlustulemus, mille kuritegu andmetes pole | 30 046 tulemust (24 032 kuritegu) | jäetakse alles; välisvõtit kuriteole pole; `reporting.data_quality_summary` | 75% neist on andmete esimese 3 kuu tulemused: kuriteod on registreeritud enne 2014-06. | otsustatud |
-| 9 | Menetlustulemus on dateeritud enne kuriteo registreerimist | 848 tulemust (832 kuritegu, 0,06% tulemusega kuritegudest), 1 kuni 13 kuud varem | küsimuses 4 arvestatakse ainult registreerimise kuul või hiljem saadud tulemusi; tulemused jäävad core'i alles | Varased tulemused on valesti sobitatud kohtulahendid (vt [allpool](#tulemus-enne-kuriteo-registreerimist)). Kõigil 832 kuriteol on ka hilisem tulemus, seega ükski kuritegu küsimusest 4 välja ei jää. | otsustatud |
-| 10 | Süüdistuse tõlgendus (küsimus 3) | 2 273 kohtulahendiga kuritegu ilma süüdistuse tulemuseta | süüdistus = `Suspect charged`, `Suspect charged as part of another case` **või** kohtulahend registreerimise kuul või hiljem | Kohtusse jõuab ainult süüdistusega kuritegu. Kõik 2 273 süüdistuseta kohtulahendiga kuritegu on registreeritud enne andmete algust: neid kuritegude failis ei ole ja nende tulemused on andmete alguses (2014-06: 810, 2014-07: 384, 2014-08: 236 jne). Süüdistus esitati neile seega enne 2014-06. Kõigil 151 485 kuritegude failis oleval kohtulahendiga kuriteol on ka süüdistuse tulemus, seega lisab kohtulahendi reegel praegu 0 kuritegu ja vastus on 222 593 / 2 141 607 = 10,39%. Reegel tagab, et süüdistus ei jää arvestamata, kui tulevases failis süüdistuse rida puudub. | otsustatud |
-| 11 | `Reported by` ja `Falls within` on kõigil ridadel võrdsed | kõik read | mõlemad säilivad | Metaandmete järgi on neil eri tähendus ja tulevikus võivad need erineda. | otsustatud |
-| 12 | Alati tühjad veerud (`Context`, `Policing operation`) | kõik read | core'i ei kanta, importija kontrollib, et need on tühjad | Metaandmed: *„Currently, for newly added CSVs, this is always empty.“* | otsustatud |
-| 13 | Läbiotsimise eesmärk puudub | 86 467 läbiotsimist (29%) | eesmärk `NULL`, küsimuses 5 rida `(teadmata)` | Väärtust ei saa tuletada. | otsustatud |
-| 14 | Läbiotsimise asukoht puudub | 192 008 läbiotsimist (63%) | asukoht `NULL` | Väärtust ei saa tuletada. Ükski analüüsiküsimus ei kasuta läbiotsimise asukohta. | otsustatud |
-| 15 | Metaandmete veerutüübid on ebausaldusväärsed (koordinaadid `sc:Text`) | kõik failid | tüübid tuletati andmete profileerimisel | Vt `docs/database.md`. | otsustatud |
-| 16 | Allikas võib kuu andmeid parandada või sama kuu korduvalt saata | - | failis olevate kuude andmed asendatakse tervikuna; poolik kuu lükatakse tagasi | Parandused jõuavad core'i ja korduv import ei tekita duplikaate. | otsustatud |
-
-### Duplikaatide eemaldamine
-
-Andmed on kuu täpsusega ja asukohad on anonüümitud, seega võivad kaks eri
-juhtumit näida identsed. Seetõttu eemaldatakse duplikaate ainult seal, kus
-identifikaator näitab, et tegu on sama kirjega:
-
-| Andmestik | Identsed read | Käsitlus | Põhjendus |
-|---|---|---|---|
-| Kuriteod Crime ID-ga | 27 951 | eemaldatakse | Crime ID on politsei kuriteo numbri räsi: üks ID = üks kuritegu. Kaks eri kuritegu samas kuus ja kohas oleksid eri ID-ga. |
-| Kuriteod ilma ID-ta (antisotsiaalne käitumine) | 322 061 | jäetakse alles | Identifikaator puudub; eri juhtumid samas kuus ja anonüümitud punktis on identsed. |
-| Läbiotsimised | 11 765 | jäetakse alles | Identifikaator puudub; täpse ajaga identsed read võivad olla grupi läbiotsimine. |
-| Menetlustulemused | 154 644 | eemaldatakse | Vt allpool. |
-
-**Menetlustulemused.** Võti on (kuritegu, kuu, tulemus). Teoreetiliselt võib
-kaotsi minna kaks päris tulemust: nt kahele kahtlustatavale samas kuus esitatud
-süüdistus annaks kaks identset rida, sest tulemuste failis isikut ei ole. Andmed
-näitavad aga, et duplikaadid on valdavalt ekspordi viga:
-
-- kõige rohkem duplikaate on tulemusel `Investigation complete; no suspect
-  identified`: 124 462 rida (9,1% selle tulemuse ridadest). Kahtlustatavat pole,
-  seega ei saa need olla mitme kahtlustatava tulemused;
-- sama rida esineb 2 kuni 9 või enam korda (2 korda: 106 271 rida, 3 korda: 16 184, 4
-  korda: 3 341);
-- süüdistuse ja kohtulahendite duplikaatide osakaal on sama suur või väiksem
-  (`Suspect charged` 7,7%, `Offender sent to prison` 3,4%). Väike osa neist võib
-  olla päris mitme kohtualusega kohtuasi, kuid neid ei saa eristada.
-
-**Mõju.** Analüüsiküsimusi see ei mõjuta: küsimus 3 kontrollib, *kas*
-kuriteol on süüdistus, ja küsimus 4 kasutab *esimese* tulemuse kuud. Kaob ainult
-tulemuste ridade arv, mida ükski küsimus ei kasuta.
-
-**Andmed ei kao.** Iga eemaldatud rida on tabelis `ops.data_issue` (kood
-`duplicate_row`, faili ja rea numbriga), seega saab iga tulemuse esinemiste arvu
-taastada.
-
-**Kaalutud alternatiivid.** (1) Kõik read core'i (asendusvõti +
-järjekorranumber): tulemuste arvud oleksid ~8% suuremad ekspordi vigade võrra.
-(2) Üks rida koos koopiate arvuga (`source_rows`): info on juba olemas
-`ops.data_issue` tabelis. Kumbki ei muudaks analüüsi vastuseid.
-
-### Tulemus enne kuriteo registreerimist
-
-848 menetlustulemust on dateeritud 1 kuni 13 kuud enne kuriteo registreerimist.
-Uuriti, mis on põhjus.
-
-**Miks see juhtub.** Menetlustulemused tulevad kahest allikast:
-
-- politsei toimingud (nt `Suspect charged`) tulevad otse politsei
-  kuritegude registrist ja on kuriteoga seotud kuriteo numbri kaudu;
-- kohtulahendid (nt `Offender sent to prison`) võtab justiitsministeerium
-  politsei riiklikust andmebaasist (PNC). Ühist identifikaatorit kuriteo ja
-  kohtuasja vahel ei ole, seega seotakse kohtulahend kuriteoga **ligikaudse
-  sobitamise** teel. Sobitamisel on 36 tunnuste kombinatsiooni, millest osa ei
-  kasuta kuriteo numbrit üldse, vaid nt kinnipidamise numbrit, süüteo koodi,
-  kuupäeva ja postiindeksit ([MoJ, *Understanding the Justice Outcome Data*,
-  2012](https://data.police.uk/about/#court-result-matching); data.police.uk
-  järgi on sobitamise edukus 19–97%).
-
-Kui sama isik on varem samas kohas sama süüteo eest süüdi mõistetud, võib tema
-varasema kohtuasja tulemus sattuda uuele kuriteole.
-
-**Mida andmed näitavad.**
-
-- Kõik 848 varast tulemust on kohtulahendid; politsei toiminguid nende hulgas
-  ei ole.
-- 776 kuriteol 832-st on muster „kohtulahend -> `Suspect charged`
-  registreerimise kuul“.
-- Pärast süüdistust tuleb kohtulahend 2,1% neist kuritegudest; tavalistel
-  süüdistusega kuritegudel 52,3%.
-- Kuritegude failis on nende viimane tulemus `Court result unavailable` 93,7%
-  juhtudest; tavaliselt 19,4%. Allikas ise ei loe varast kohtulahendit selle
-  kuriteo tulemuseks.
-- Ülekaalus on korduvrikkujatele tüüpilised liigid: narkootikumid 35% (kõigist
-  tulemusega kuritegudest 7%), `Other crime` 20% (1,7%), relvad 5% (0,8%).
-
-**Ümber lükatud seletused.**
-
-- Failid ei ole teineteise suhtes nihkes: mõlemad katavad samad 36 kuud ja
-  juhtumid jagunevad ühtlaselt kõigi kuude vahel. Nihe mõjutaks sadu tuhandeid
-  ridu, mitte 0,06%.
-- Kuu piir (tulemus kuu lõpus, registreerimine järgmise alguses) ei seleta kuni
-  13-kuust vahet.
-- Kuriteo uuesti registreerimist uue ID-ga ei kinnitanud: sama liigi varasem
-  kuritegu samas kohas leidus 24% juhtudest, kontrollgrupis 37%.
-
-**Käsitlus.** Tulemused jäävad core'i alles: see on allika andmestik ja
-`reporting.data_quality_summary` näitab nende arvu. Küsimuses 4 arvestatakse
-ainult registreerimise kuul või hiljem saadud tulemusi.
+Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
+**[docs/data_quality.md](docs/data_quality.md)**.
 
 ## Projekti struktuur
 
@@ -457,7 +327,10 @@ ainult registreerimise kuul või hiljem saadud tulemusi.
 │   ├── processed/           edukalt imporditud failid
 │   ├── failed/              failid, mida ei õnnestunud importida
 │   └── reports/             igakuised impordi aruanded
-└── docs/                    dokumentatsioon (sh database.md) ja lähteandmete metaandmed
+└── docs/
+    ├── database.md          andmemudel (staging, core, ops)
+    ├── data_quality.md      andmekvaliteedi kontrollid, leitud probleemid ja otsused
+    └── london-police-records-metadata.json   lähteandmete metaandmed (Kaggle)
 ```
 
 ## Tehnilised valikud
@@ -468,8 +341,8 @@ ainult registreerimise kuul või hiljem saadud tulemusi.
 | **Docker Compose** | Lahendus peab olema korratavalt käivitatav. Konteinerid tagavad sama PostgreSQL-i ja Pythoni versiooni igas masinas ning ajastus liigub koos lahendusega. |
 | **Kuupõhised failid** | Vastab päris allika avaldamisviisile ning võimaldab testida uute andmete saabumist, korduvat importi ja vigaseid faile. |
 | **Baidipõhine jagamine** | Jagamine ei tohi andmeid muuta, et kõik kvaliteediprobleemid jõuaksid importijani ja oleksid seal käsitletavad. |
-| **Staging + core + reporting** | Staging hoiab CSV ridu muutmata kujul, core on puhastatud relatsiooniline mudel, reporting sisaldab tõlgendusi (vaated). Eraldi vahekihti pole vaja, sest andmestikke on kolm. Andmemudel: `docs/database.md`. |
-| **Kirjekontroll Pythonis, ridadevahelised kontrollid SQL-is** | Iga rida kontrollitakse Pythonis faili lugemise ajal (ülesande nõue). Duplikaadid ja vastuolud on mitme rea omadus ning SQL teeb need hulgana kiiremini. |
+| **Staging + core + reporting** | Staging hoiab CSV ridu muutmata kujul, core on puhastatud relatsiooniline mudel, reporting sisaldab tõlgendusi (vaated). Eraldi vahekihti pole vaja, sest andmestikke on kolm. Andmemudel: [docs/database.md](docs/database.md). |
+| **Kirjekontroll Pythonis, ridadevahelised kontrollid SQL-is** | Iga rida kontrollitakse Pythonis faili lugemise ajal (ülesande nõue). Duplikaadid ja vastuolud on mitme rea omadus ning SQL teeb need hulgana kiiremini. Kontrollid: [docs/data_quality.md](docs/data_quality.md). |
 | **Fail = transaktsioon** | Vea korral ei jää core'i poolikuid andmeid. |
 | **Korduv import asendab kuu** | Allikas avaldab ja parandab andmeid kuu kaupa. Kuu asendamine tervikuna toob parandused kohale ega tekita duplikaate. |
 | **Ajastaja Pythoni tsüklina, mitte cron** | Töötab konteineris ilma lisateenusteta, käivitab impordi ka konteineri käivitumisel ja proovib vea korral uuesti. |
@@ -485,8 +358,8 @@ ainult registreerimise kuul või hiljem saadud tulemusi.
 - Viimaste kuude kuritegude menetlus võib veel kesta: nende süüdistuste osakaal
   (küsimus 3) on madalam ja aeg tulemuseni lühem kui lõplikult.
 - Kuu andmed asendatakse impordil tervikuna, seega peab fail sisaldama kuu kõiki
-  ridu. Oluliselt väiksem kuu lükatakse tagasi (vt [Andmekvaliteet](#andmekvaliteet)).
-- Kolme originaalfaili täislaadimine võtab umbes 13 minutit (peamiselt
+  ridu. Oluliselt väiksem kuu lükatakse tagasi (vt [Failitaseme kontrollid](docs/data_quality.md#failitaseme-kontrollid)).
+- Kolme originaalfaili täislaadimine võtab umbes 15 minutit (peamiselt
   välisvõtmete kontroll 2 mln kuriteo korral). Kuufail imporditakse sekunditega.
 - Kui andmebaas ei ole kättesaadav, ei saa käivitust andmebaasi salvestada. Viga
   on ajastaja logis (`docker compose logs app`) ja import proovitakse uuesti.

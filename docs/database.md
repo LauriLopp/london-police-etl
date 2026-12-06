@@ -1,7 +1,9 @@
 # Andmebaasi struktuur
 
-Dokument kirjeldab `staging` ja `core` skeemi. `reporting` (analüüsivaated) ja
-`ops` (impordi logi, kvaliteediprobleemid) kirjeldatakse eraldi.
+Dokument kirjeldab `staging`, `core` ja `ops` skeemi. `reporting` skeemi vaated
+on kirjeldatud [README-s](../README.md#5-impordi-aruanne) (impordi aruandlus ja
+analüüsiküsimused), andmekvaliteedi kontrollid ja leitud probleemid failis
+[data_quality.md](data_quality.md).
 
 Andmevoog: `CSV -> staging.* (tekst) -> kontrollid -> core.* (tüübitud, võtmetega)`
 
@@ -24,7 +26,7 @@ erDiagram
     import_file ||--o{ stop_search : "laeb"
 
     import_file {
-        bigint import_file_id PK "ops skeem, kirjeldatakse hiljem"
+        bigint import_file_id PK "ops skeem, vt Ops"
         text file_name
         text file_md5
     }
@@ -111,7 +113,7 @@ erDiagram
     search_outcome   ||--o{ stop_search     : "tulemus"
 
     import_file {
-        bigint import_file_id PK "ops skeem, kirjeldatakse hiljem"
+        bigint import_file_id PK "ops skeem, vt Ops"
         text file_name
         text file_md5
     }
@@ -233,22 +235,22 @@ andmed ei kaoks märkamatult.
 
 ## Profileerimisel leitud probleemid, mis mõjutavad andmebaasi struktuuri
 
-Täielik kvaliteediprobleemide kirjeldus on leitav failis: `docs/data_quality.md`.
+Täielik kvaliteediprobleemide kirjeldus on failis [data_quality.md](data_quality.md).
 
-1. **Sama `Crime ID` mitmel real**:
+1. **Sama `Crime ID` mitmel real** (vt [probleemid 1, 3 ja 4](data_quality.md#lähteandmetes-leitud-probleemid)):
    1. päris tulemus on eelistatud vahestaatusele;
    2. kui alles jääb mitu väärtust, valitakse faili esimene rida;
    3. iga konflikt logitakse `ops` skeemi.
 
    Väli on informatiivne: analüüsiküsimused 3 ja 4 kasutavad tabelit `outcome`.
 2. **Tulemus ajaliselt enne kuriteo registreerimist:** Tõenäoliselt on tegu valesti sobitatud kohtulahenditega, need
-   jäetakse core'i alles. 
+   jäetakse core'i alles (vt [Tulemus enne kuriteo registreerimist](data_quality.md#tulemus-enne-kuriteo-registreerimist)).
 3. **Asukoht puudub:** 34 678 kuriteol puuduvad koordinaadid ja LSOA ning
    `Location` on `No Location` (tulemustes `No location`). Core'is on
    `location_id` siis `NULL`.
 4. **Tänavanimede suurtähe kasutus:** kasutatakse läbivalt kahte kirjaviisi: läbiv suur täht (`STONE BUILDINGS`) ja suur algustäht (`Stone Buildings`). `location` tabelisse
    salvestatakse üks kuju; eelistatakse suure algustähega vormi.
 5. **Asukoht väljaspool Londonit:** Read jäetakse alles ja märgitakse, sest kuriteo registreeris
-   siiski Londoni politsei.
+   siiski Londoni politsei (vt [probleem 6](data_quality.md#lähteandmetes-leitud-probleemid)).
 6. **`Reported by` = `Falls within`** kõigil ridadel. Mõlemad jäetakse alles,
    sest metaandmete järgi tähendavad need eri asju (edastaja ja piirkond). Tulevastes failides võivad need erineda.

@@ -1,7 +1,11 @@
 -- Staging -> core: registreeritud kuriteod (london-street).
 -- Käivitatakse sammude kaupa (etl/transform.py) samas transaktsioonis, kus fail
--- laaditi staging'usse. Kõik sammud on korduval käivitamisel ohutud: olemasolevaid
--- ridu ei lisata uuesti.
+-- laaditi staging'usse.
+--
+-- Korduv import: failis olevate kuude andmed asendatakse tervikuna (kustuta +
+-- lisa samas transaktsioonis). Nii jõuavad core'i ka allika parandused ning sama
+-- kuu uuesti importimine ei tekita duplikaate. Klassifikaatoreid ja asukohti ei
+-- kustutata.
 
 -- step: valid_rows
 -- Tagasi lükatud read (ops.data_issue, severity = 'rejected') jäetakse vahele.
@@ -38,6 +42,12 @@ FROM (
 
 -- step: analyze
 ANALYZE t_street;
+
+-- step: replace_month
+-- Failis olevate kuude kuriteod kustutatakse (crime_crime_type kustub kaasa,
+-- ON DELETE CASCADE). Menetlustulemused jäävad alles: neil välisvõtit pole.
+DELETE FROM core.crime
+WHERE month IN (SELECT DISTINCT month FROM t_street);
 
 -- === Klassifikaatorid ======================================================
 
@@ -179,6 +189,16 @@ WHERE crime_id IS NOT NULL
 GROUP BY crime_id
 HAVING count(DISTINCT crime_type) > 1;
 
+-- step: issue_crime_id_in_other_month
+-- Crime ID on juba olemas mõnes teises kuus (mida see fail ei asenda).
+-- Rida jäetakse vahele, sest Crime ID on unikaalne.
+INSERT INTO ops.data_issue (import_file_id, source_line_no, issue_code, severity, column_name, details)
+SELECT p.import_file_id, p.line_no, 'crime_id_in_other_month', 'warning', 'Crime ID',
+       format('Crime ID %s... on andmebaasis juba kuus %s, failis %s. Rida jäeti vahele.',
+              left(p.crime_id, 12), to_char(c.month, 'YYYY-MM'), to_char(p.month, 'YYYY-MM'))
+FROM t_crime_pick p
+JOIN core.crime c ON c.crime_id = p.crime_id;
+
 -- step: crime_identified
 INSERT INTO core.crime (crime_id, month, reported_by_force_id, falls_within_force_id,
                         last_outcome_category_id, location_id, import_file_id)
@@ -204,7 +224,8 @@ ON CONFLICT DO NOTHING;
 
 -- step: crime_anonymous
 -- Identsed read on eraldi juhtumid (asukoht on anonüümitud, aeg kuu täpsusega)
--- ja jäetakse alles. Võti (row_hash, occurrence_no) teeb korduva impordi ohutuks.
+-- ja jäetakse alles. (row_hash, occurrence_no) on rea püsiv tunnus, mis eristab
+-- identseid ridu.
 INSERT INTO core.crime (month, reported_by_force_id, falls_within_force_id,
                         last_outcome_category_id, location_id, row_hash, occurrence_no,
                         import_file_id)

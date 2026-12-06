@@ -1,6 +1,7 @@
 -- Staging -> core: isikute ja sõidukite läbiotsimised (london-stop-and-search).
 -- Loomulik võti puudub. Identsed read (nt grupi samaaegne läbiotsimine) jäetakse
--- alles ja võti (row_hash, occurrence_no) teeb korduva impordi ohutuks.
+-- alles; (row_hash, occurrence_no) eristab neid. Korduval impordil asendatakse
+-- failis olevate kuude andmed tervikuna.
 
 -- step: valid_rows
 CREATE TEMP TABLE t_stop_search ON COMMIT DROP AS
@@ -39,6 +40,11 @@ FROM (
 
 -- step: analyze
 ANALYZE t_stop_search;
+
+-- step: replace_month
+DELETE FROM core.stop_search s
+USING (SELECT DISTINCT date_trunc('month', searched_at) AS m FROM t_stop_search) f
+WHERE s.searched_at >= f.m AND s.searched_at < f.m + interval '1 month';
 
 -- step: search_object
 INSERT INTO core.search_object (name)

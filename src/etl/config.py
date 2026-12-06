@@ -11,6 +11,11 @@ SQL_DIR = ROOT / "sql"
 # kogu fail loetakse vigaseks (nt vale vorming või katkine fail).
 MAX_REJECTED_SHARE = float(os.environ.get("ETL_MAX_REJECTED_SHARE", "0.1"))
 
+# Kuu andmed asendatakse impordil tervikuna. Kui failis on mõne kuu kohta vähem
+# kui see osa andmebaasis olevast ridade arvust, on fail tõenäoliselt poolik ja
+# see lükatakse tagasi, et poolik fail ei kustutaks terviklikku kuud.
+MIN_MONTH_SHARE = float(os.environ.get("ETL_MIN_MONTH_SHARE", "0.5"))
+
 # Andmekaustad (vt README "Andmed").
 DATA_DIR = Path(os.environ.get("ETL_DATA_DIR", ROOT / "data"))
 INCOMING_DIR = DATA_DIR / "incoming"

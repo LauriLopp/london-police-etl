@@ -19,13 +19,39 @@ from pathlib import Path
 import psycopg
 from psycopg.types.json import Jsonb
 
-from .config import MAX_REJECTED_SHARE
+from .config import MAX_REJECTED_SHARE, MIN_MONTH_SHARE
 from .db import connect
 from .file_checks import FileCheckError, detect_dataset, inspect_file, read_header
 from .staging import StageResult, load_to_staging
 from .transform import run_transform
 
 log = logging.getLogger("etl")
+
+# Mitu rida on kuu kohta juba core'is (kuu andmete asendamise kontrolliks).
+EXISTING_MONTH_ROWS = {
+    "street": "SELECT to_char(month, 'YYYY-MM'), count(*) FROM core.crime "
+              "WHERE to_char(month, 'YYYY-MM') = ANY(%s) GROUP BY 1",
+    "outcomes": "SELECT to_char(month, 'YYYY-MM'), count(*) FROM core.outcome "
+                "WHERE to_char(month, 'YYYY-MM') = ANY(%s) GROUP BY 1",
+    "stop_search": "SELECT to_char(searched_at, 'YYYY-MM'), count(*) FROM core.stop_search "
+                   "WHERE to_char(searched_at, 'YYYY-MM') = ANY(%s) GROUP BY 1",
+}
+
+
+def _check_month_replacement(conn: psycopg.Connection, dataset: str, result: StageResult) -> None:
+    """Failis olevate kuude andmed asendatakse tervikuna. Kui failis on kuu kohta
+    oluliselt vähem ridu kui andmebaasis, on fail tõenäoliselt poolik."""
+    with conn.cursor() as cur:
+        cur.execute(EXISTING_MONTH_ROWS[dataset], (sorted(result.month_rows),))
+        existing = dict(cur.fetchall())
+    shrunk = [f"{m}: failis {result.month_rows[m]}, andmebaasis {n}"
+              for m, n in sorted(existing.items())
+              if result.month_rows.get(m, 0) < MIN_MONTH_SHARE * n]
+    if shrunk:
+        raise FileCheckError(
+            "month_shrunk",
+            f"Kuu andmed asendataks oluliselt väiksemaga ({'; '.join(shrunk)}). "
+            f"Fail on tõenäoliselt poolik; lubatud vähemalt {MIN_MONTH_SHARE:.0%} senisest.")
 
 
 def _register(conn: psycopg.Connection, path: Path, md5: str, size: int,
@@ -114,6 +140,7 @@ def load_file(conn: psycopg.Connection, path: Path, stage_only: bool = False,
                 "too_many_rejected_rows",
                 f"Tagasi lükati {result.rejected}/{result.rows} rida ({share:.1%}), "
                 f"lubatud kuni {MAX_REJECTED_SHARE:.0%}. Fail on tõenäoliselt vigane.")
+        _check_month_replacement(conn, ds.name, result)
 
         stats = {} if stage_only else run_transform(conn, ds)
 

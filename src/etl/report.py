@@ -85,6 +85,7 @@ def build_report(conn: psycopg.Connection, month: str) -> str:
             ["Imporditud andmete kuud", _months(s["data_months"])],
             ["Ridu failides", _n(s["rows_in_files"])],
             ["Lisatud core'i", _n(s["rows_added"])],
+            ["… neist asendasid sama kuu varasemaid ridu", _n(s["rows_replaced"])],
             ["Tagasi lükatud ridu", _n(s["rows_rejected"])],
             ["Hoiatusi", _n(s["warnings"])],
             ["Tulemus", status],
@@ -93,16 +94,17 @@ def build_report(conn: psycopg.Connection, month: str) -> str:
     out += ["## Failid", ""]
     if files:
         out += [_table(
-            ["Fail", "Andmestik", "Staatus", "Andmete kuud", "Ridu", "Lisatud", "Olemas",
-             "Tagasi lükatud", "Hoiatusi", "Kestus, s"],
+            ["Fail", "Andmestik", "Staatus", "Andmete kuud", "Ridu", "Lisatud", "Asendatud",
+             "Vahele jäetud", "Tagasi lükatud", "Hoiatusi", "Kestus, s"],
             [[f["file_name"], f["dataset"] or "-", STATUS_ET.get(f["status"], f["status"]),
               _months(f["data_months"]), _n(f["rows_in_file"]), _n(f["rows_added"]),
-              _n(f["rows_existing"]), _n(f["rows_rejected"]), _n(f["warnings"]),
+              _n(f["rows_replaced"]), _n(f["rows_skipped"]), _n(f["rows_rejected"]), _n(f["warnings"]),
               "-" if f["duration_s"] is None else f["duration_s"]] for f in files],
-            "llllrrrrrr"), "",
-            "*Lisatud* = uued kuriteod, menetlustulemused või läbiotsimised core'is. "
-            "*Olemas* = read, mis olid andmebaasis juba olemas või failis korduvad "
-            "(duplikaadid, kattuvad kuud).", ""]
+            "llllrrrrrrr"), "",
+            "*Lisatud* = kuriteod, menetlustulemused või läbiotsimised core'is. "
+            "*Asendatud* = samade kuude varasemad read, mis asendati (korduv import või "
+            "parandatud andmed). *Vahele jäetud* = failis korduvad või ühendatud read "
+            "(täpsed duplikaadid, sama Crime ID mitu rida).", ""]
     else:
         out += ["Faile ei imporditud.", ""]
 

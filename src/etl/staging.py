@@ -31,6 +31,7 @@ class StageResult:
     rejected: int = 0
     issues: dict[tuple[str, str], int] = field(default_factory=dict)  # (kood, raskus) -> arv
     months: set[str] = field(default_factory=set)
+    month_rows: dict[str, int] = field(default_factory=dict)  # kuu -> core'i sobivad read
 
 
 def load_to_staging(conn: psycopg.Connection, ds: Dataset, path: Path, header: list[str],
@@ -69,6 +70,8 @@ def load_to_staging(conn: psycopg.Connection, ds: Dataset, path: Path, header: l
                     rejected = any(i.severity == REJECTED for i in row_issues)
                     if rejected:
                         result.rejected += 1
+                    elif month:
+                        result.month_rows[month] = result.month_rows.get(month, 0) + 1
                     for i in row_issues:
                         key = (i.code, i.severity)
                         result.issues[key] = result.issues.get(key, 0) + 1

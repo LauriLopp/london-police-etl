@@ -2,8 +2,13 @@
 -- Tõlgendusreeglid (mis on süüdistus, vahistamine jne) on siin, mitte core'is.
 -- Kunstlikud read on sulgudes: '(kõik)' = kokku, '(teadmata)' = väärtus puudub.
 --
--- Vaated on CREATE OR REPLACE, et muudatusi saaks rakendada ka olemasolevale
--- andmebaasile: psql -f sql/init/06_reporting_analysis.sql
+-- Faili saab uuesti käivitada ka olemasoleval andmebaasil (vaated luuakse uuesti):
+--   psql -f sql/init/06_reporting_analysis.sql
+
+DROP VIEW IF EXISTS reporting.crime_by_month_area_type, reporting.crime_yoy_by_month,
+    reporting.crime_yoy_by_month_type, reporting.charge_rate_by_crime_type,
+    reporting.charge_rate_by_month, reporting.time_to_first_outcome,
+    reporting.search_arrest_rate_by_object CASCADE;
 
 
 -- =========================================================================
@@ -14,7 +19,7 @@
 -- NB: kuritegu, millel on mitu liiki, loetakse iga liigi all. Liikide summa on
 -- seetõttu ~0,7% suurem kui kuritegude arv; koguarv on vaates
 -- crime_yoy_by_month (loetud tabelist core.crime).
-CREATE OR REPLACE VIEW reporting.crime_by_month_area_type AS
+CREATE VIEW reporting.crime_by_month_area_type AS
 SELECT c.month,
        coalesce(la.name, '(teadmata)') AS area,
        ct.name                         AS crime_type,
@@ -34,7 +39,7 @@ GROUP BY 1, 2, 3;
 -- =========================================================================
 -- Võrdlus tehakse kuupäeva järgi (month - 1 aasta), mitte eelmise rea järgi,
 -- et puuduv kuu ei nihutaks võrdlust. Esimese andmeaasta kuudel võrdlus puudub.
-CREATE OR REPLACE VIEW reporting.crime_yoy_by_month AS
+CREATE VIEW reporting.crime_yoy_by_month AS
 WITH m AS (
     SELECT month, count(*) AS crimes FROM core.crime GROUP BY month
 )
@@ -47,7 +52,7 @@ FROM m cur
 LEFT JOIN m prev ON prev.month = cur.month - interval '1 year';
 
 -- Sama kuriteoliikide kaupa.
-CREATE OR REPLACE VIEW reporting.crime_yoy_by_month_type AS
+CREATE VIEW reporting.crime_yoy_by_month_type AS
 WITH m AS (
     SELECT c.month, ct.name AS crime_type, count(*) AS crimes
     FROM core.crime c
@@ -77,7 +82,7 @@ LEFT JOIN m prev ON prev.crime_type = cur.crime_type
 -- enne andmete algust.
 -- NB: viimaste kuude kuritegude menetlus võib veel kesta, seega on nende
 -- osakaal madalam (vt charge_rate_by_month).
-CREATE OR REPLACE VIEW reporting.charge_rate_by_crime_type AS
+CREATE VIEW reporting.charge_rate_by_crime_type AS
 WITH charged AS (
     SELECT DISTINCT o.crime_id
     FROM core.outcome o
@@ -105,7 +110,7 @@ JOIN core.crime_type ct        ON ct.crime_type_id = cct.crime_type_id
 GROUP BY ct.name;
 
 -- Sama kuriteo registreerimise kuu kaupa.
-CREATE OR REPLACE VIEW reporting.charge_rate_by_month AS
+CREATE VIEW reporting.charge_rate_by_month AS
 WITH charged AS (
     SELECT DISTINCT o.crime_id
     FROM core.outcome o
@@ -132,7 +137,7 @@ GROUP BY c.month;
 -- reporting.data_quality_summary), jäetakse välja.
 -- NB: andmete lõpus registreeritud kuritegude pikad menetlused ei ole veel
 -- tulemuseni jõudnud, mis vähendab keskmist.
-CREATE OR REPLACE VIEW reporting.time_to_first_outcome AS
+CREATE VIEW reporting.time_to_first_outcome AS
 WITH first_outcome AS (
     SELECT crime_id, min(month) AS first_month
     FROM core.outcome
@@ -171,7 +176,7 @@ GROUP BY ct.name;
 --    eesmärgist?
 -- =========================================================================
 -- Eesmärk = 'Object of search'; vahistamine = tulemus 'Suspect arrested'.
-CREATE OR REPLACE VIEW reporting.search_arrest_rate_by_object AS
+CREATE VIEW reporting.search_arrest_rate_by_object AS
 SELECT CASE WHEN grouping(so.name) = 1 THEN '(kõik)'
             ELSE coalesce(so.name, '(teadmata)') END                  AS object_of_search,
        count(*)                                                      AS searches,

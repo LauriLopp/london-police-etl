@@ -6,14 +6,19 @@
 --   SELECT * FROM reporting.import_file_summary WHERE import_month = '2026-12-01';
 --   python -m etl.report 2026-12                             -- sama tekstina
 --
--- Vaated on CREATE OR REPLACE, et muudatusi saaks rakendada ka olemasolevale
--- andmebaasile: psql -f sql/init/05_reporting_import.sql
+-- Faili saab uuesti käivitada ka olemasoleval andmebaasil (vaated luuakse uuesti):
+--   psql -f sql/init/05_reporting_import.sql
+
+DROP VIEW IF EXISTS reporting.import_file_summary, reporting.import_monthly_summary,
+    reporting.import_issue_summary, reporting.import_errors,
+    reporting.core_volume_by_month, reporting.data_quality_summary CASCADE;
 
 -- Iga imporditud fail: maht, tulemus ja probleemide arv.
---   rows_added    = core'i lisandunud põhiread (kuriteod, tulemused või läbiotsimised);
---   rows_existing = read, mis olid juba olemas või failis korduvad (duplikaadid,
---                   kattuvad kuud). rows_in_file = rows_rejected + rows_added + rows_existing.
-CREATE OR REPLACE VIEW reporting.import_file_summary AS
+--   rows_added    = core'i lisatud põhiread (kuriteod, tulemused või läbiotsimised);
+--   rows_replaced = samade kuude varasemad read, mis asendati (korduv import, parandused);
+--   rows_skipped  = failis korduvad või ühendatud read (duplikaadid, sama Crime ID mitu
+--                   rida). rows_in_file = rows_rejected + rows_added + rows_skipped.
+CREATE VIEW reporting.import_file_summary AS
 SELECT f.import_file_id,
        f.import_run_id,
        coalesce(r.trigger, 'manual')                        AS trigger,
@@ -27,14 +32,16 @@ SELECT f.import_file_id,
        f.rows_in_file,
        f.rows_rejected,
        a.rows_added,
-       f.rows_in_file - coalesce(f.rows_rejected, 0) - a.rows_added AS rows_existing,
+       CASE WHEN f.status = 'success' THEN coalesce((f.stats ->> 'replace_month')::int, 0) END
+                                                            AS rows_replaced,
+       f.rows_in_file - coalesce(f.rows_rejected, 0) - a.rows_added AS rows_skipped,
        coalesce(i.warnings, 0)                              AS warnings,
        coalesce(i.infos, 0)                                 AS infos,
        f.error_message
 FROM ops.import_file f
 LEFT JOIN ops.import_run r USING (import_run_id)
 CROSS JOIN LATERAL (
-    SELECT CASE WHEN f.status <> 'success' THEN 0
+    SELECT CASE WHEN f.status <> 'success' THEN NULL  -- ebaõnnestunud / vahele jäetud fail
                 WHEN f.dataset = 'street'
                      THEN coalesce((f.stats ->> 'crime_identified')::int, 0)
                         + coalesce((f.stats ->> 'crime_anonymous')::int, 0)
@@ -51,7 +58,7 @@ LEFT JOIN (
 ) i USING (import_file_id);
 
 -- Igakuine kokkuvõte: käivitused, failid, maht, kvaliteet ja vead.
-CREATE OR REPLACE VIEW reporting.import_monthly_summary AS
+CREATE VIEW reporting.import_monthly_summary AS
 WITH runs AS (
     SELECT date_trunc('month', started_at)::date                       AS import_month,
            count(*)                                                    AS runs,
@@ -69,6 +76,7 @@ WITH runs AS (
            sum(rows_in_file)                               AS rows_in_files,
            sum(rows_rejected)                              AS rows_rejected,
            sum(rows_added)                                 AS rows_added,
+           sum(rows_replaced)                              AS rows_replaced,
            sum(warnings)                                   AS warnings
     FROM reporting.import_file_summary
     GROUP BY 1
@@ -91,6 +99,7 @@ SELECT import_month,
        coalesce(f.rows_in_files, 0)            AS rows_in_files,
        coalesce(f.rows_rejected, 0)            AS rows_rejected,
        coalesce(f.rows_added, 0)               AS rows_added,
+       coalesce(f.rows_replaced, 0)            AS rows_replaced,
        coalesce(f.warnings, 0)                 AS warnings
 FROM runs r
 FULL JOIN files f USING (import_month)
@@ -99,7 +108,7 @@ LEFT JOIN months m USING (import_month);
 -- Andmekvaliteedi probleemid koodi ja raskusastme kaupa.
 -- NB: ebaõnnestunud faili kirjetaseme probleemid pööratakse koos failiga tagasi;
 -- nende kokkuvõte on ops.import_file.stats -> 'row_issues'.
-CREATE OR REPLACE VIEW reporting.import_issue_summary AS
+CREATE VIEW reporting.import_issue_summary AS
 SELECT date_trunc('month', f.started_at)::date AS import_month,
        f.dataset,
        d.severity,
@@ -114,7 +123,7 @@ GROUP BY 1, 2, 3, 4;
 -- Vead: ebaõnnestunud failid ja katkenud käivitused.
 -- Andmebaasiühenduse vead, mille korral käivitust ei saanud salvestada, on
 -- ainult ajastaja logis (docker compose logs app).
-CREATE OR REPLACE VIEW reporting.import_errors AS
+CREATE VIEW reporting.import_errors AS
 SELECT date_trunc('month', f.started_at)::date AS import_month,
        f.started_at,
        'file'                                  AS level,
@@ -135,7 +144,7 @@ WHERE r.status = 'failed' AND r.error_message IS NOT NULL;
 
 -- Andmemaht core'is andmete kuu kaupa. Puuduv või järsult väiksem kuu viitab
 -- puudulikule impordile.
-CREATE OR REPLACE VIEW reporting.core_volume_by_month AS
+CREATE VIEW reporting.core_volume_by_month AS
 WITH c AS (SELECT month, count(*) AS crimes FROM core.crime GROUP BY 1),
      o AS (SELECT month, count(*) AS outcomes FROM core.outcome GROUP BY 1),
      s AS (SELECT date_trunc('month', searched_at)::date AS month, count(*) AS stop_searches
@@ -151,7 +160,7 @@ FULL JOIN s USING (month);
 -- Andmestike vahelised kvaliteedikontrollid core'i andmetel. Neid ei tehta
 -- impordi ajal, sest tulemused võivad saabuda enne kuritegu (andmed saabuvad
 -- eri failides) ja kontroll annaks valehäireid.
-CREATE OR REPLACE VIEW reporting.data_quality_summary AS
+CREATE VIEW reporting.data_quality_summary AS
 SELECT 'outcome_without_crime' AS check_code,
        'Menetlustulemus, mille kuritegu andmetes ei ole (nt registreeritud enne andmete algust)' AS description,
        count(*) AS rows

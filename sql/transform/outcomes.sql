@@ -32,6 +32,11 @@ WINDOW w AS (PARTITION BY x.crime_id, x.month, x.outcome_type ORDER BY x.line_no
 -- step: analyze
 ANALYZE t_outcome;
 
+-- step: replace_month
+-- Failis olevate kuude menetlustulemused asendatakse tervikuna.
+DELETE FROM core.outcome
+WHERE month IN (SELECT DISTINCT month FROM t_outcome);
+
 -- step: police_force
 INSERT INTO core.police_force (name)
 SELECT reported_by FROM t_outcome

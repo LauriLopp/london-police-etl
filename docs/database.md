@@ -228,7 +228,7 @@ Otsused põhinevad lähteandmete profileerimisel (kõik kolm faili tervikuna).
 |---|---|---|
 | `crime` | `crime_key` (surrogaat) | 708 264 rida (24%) on antisotsiaalne käitumine ilma `Crime ID`-ta. Loomulik võti puudub just neil ridadel. |
 | `crime` | `crime_id` UNIQUE (NULL lubatud) | Identifikaatoriga kuritegu on core'is üks rida. Postgres lubab UNIQUE veerus mitu NULL väärtust. |
-| `crime`, `stop_search` | (`row_hash`, `occurrence_no`) UNIQUE | Korduva impordi võti ridadele, millel loomulik võti puudub. 322 061 identifikaatorita kuriteorida ja 11 765 läbiotsimist on mõne teise reaga täpselt identsed. Need on tõenäoliselt eraldi juhtumid, sest asukoht on anonüümitud lähima punktini ja kuritegude aeg on ainult kuu täpsusega. Seepärast neid ei kustutata. `occurrence_no` (1, 2, 3, …) eristab identseid ridu, nii et sama kuu korduv import annab samad võtmed ega tekita duplikaate. |
+| `crime`, `stop_search` | (`row_hash`, `occurrence_no`) UNIQUE | Korduva impordi võti ridadele, millel loomulik võti puudub. 322 061 identifikaatorita kuriteorida ja 11 765 läbiotsimist on mõne teise reaga täpselt identsed. Need on tõenäoliselt eraldi juhtumid, sest asukoht on anonüümitud lähima punktini ja kuritegude aeg on ainult kuu täpsusega. Seepärast neid ei kustutata. `occurrence_no` (1, 2, 3, …) eristab identseid ridu. Korduval impordil asendatakse kuu andmed tervikuna. |
 | `crime_crime_type` | (`crime_key`, `crime_type_id`) | Vahetabel: 18 588 kuriteol on mitu liiki (nt poevargus + vägivald samas juhtumis). Ühe liigi valimiseks puudub alus ja see alahindaks osa liike kuni 6%. Liikide kaupa summeerides on summa 0,7% (19 150 võrra) suurem kui kuritegude arv, sest kuritegu kuulub mitmesse liiki. Kuritegude koguarv loetakse tabelist `crime`. |
 | `outcome` | (`crime_id`, `month`, `outcome_category_id`) | Pärast 154 644 täpse duplikaadi eemaldamist on see kombinatsioon unikaalne. (`crime_id`, `month`) üksi ei ole unikaalne, sest kuriteol võib samas kuus olla mitu tulemust. |
 | `outcome` → `crime` | välisvõtit ei ole | 24 032 tulemuse `crime_id` puudub kuritegude failis (tõenäoliselt enne 2014-06 registreeritud kuriteod). Välisvõti lükkaks need tagasi. Seos tehakse päringutes `crime_id` järgi ja seoseta read märgitakse kvaliteediprobleemiks. |
@@ -303,7 +303,9 @@ Täielik kvaliteediprobleemide kirjeldus tuleb faili `docs/data_quality.md`.
 
 ## Avatud otsused
 
-- **Andmete parandused:** kui sama kuu tuleb hiljem parandatud kujul, ei asenda
-  (`row_hash`, `occurrence_no`) võti vanu ridu. Teine võimalus on asendada
-  kuu andmed tervikuna (kustuta + lisa ühes transaktsioonis). See otsustatakse
-  koos importijaga.
+Otsustamata tõlgendused (tulemus enne kuritegu, süüdistuse määratlus) on
+kirjas README peatükis „Andmekvaliteet“.
+
+**Otsustatud:** korduval impordil asendatakse failis olevate kuude andmed
+tervikuna (kustuta + lisa samas transaktsioonis). Nii jõuavad core'i ka allika
+parandused.

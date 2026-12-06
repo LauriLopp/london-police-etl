@@ -15,10 +15,11 @@ automaatselt ning valmistab andmed analüüsiks ette.
 1. [Lahenduse ülevaade](#lahenduse-ülevaade)
 2. [Paigaldamine ja käivitamine](#paigaldamine-ja-käivitamine)
 3. [Andmed](#andmed)
-4. [Projekti struktuur](#projekti-struktuur)
-5. [Tehnilised valikud](#tehnilised-valikud)
-6. [Teadaolevad piirangud](#teadaolevad-piirangud)
-7. [AI kasutamine](#ai-kasutamine)
+4. [Andmekvaliteet](#andmekvaliteet)
+5. [Projekti struktuur](#projekti-struktuur)
+6. [Tehnilised valikud](#tehnilised-valikud)
+7. [Teadaolevad piirangud](#teadaolevad-piirangud)
+8. [AI kasutamine](#ai-kasutamine)
 
 ## Lahenduse ülevaade
 
@@ -130,8 +131,10 @@ docker compose exec app python -m etl.run_import
 | Stsenaarium | Käsk | Oodatav tulemus |
 |---|---|---|
 | Uus kuu | `release_month.py 2014-07` + `run_import` | failid `processed/` kaustas, andmed core'is |
-| Sama kuu uuesti | `release_month.py 2014-07` + `run_import` | "vahele jäetud", core ei muutu |
-| Kattuvad kuud | `release_month.py --overlap` + `run_import` | lisanduvad ainult uue kuu read |
+| Sama fail uuesti | `release_month.py 2014-07` + `run_import` | "vahele jäetud" (sama MD5), core ei muutu |
+| Kattuvad kuud | `release_month.py --overlap` + `run_import` | mõlema kuu andmed asendatakse; kuude ridade arv on sama mis kuufailidest |
+| Parandatud kuu | muuda kuufaili ridu ja kopeeri see `incoming/` kausta | kuu andmed asendatakse parandatud failiga |
+| Poolik kuu | `head -1001 data/upcoming/street_2014-07.csv > data/incoming/x.csv` | fail `failed/` kaustas (`month_shrunk`), kuu jääb puutumata |
 | Vigane fail | `echo "foo,bar" > data/incoming/x.csv` + `run_import` | fail `failed/` kaustas, põhjus `ops.data_issue` tabelis |
 | Andmebaas maas | `docker compose stop db`, oota, `docker compose start db` | ajastaja proovib uuesti, failid imporditakse |
 
@@ -257,6 +260,78 @@ võrdub lähtefailiga ning et iga rea kuu vastab failinimele.
 `overlap/` kausta failid sisaldavad kahte järjestikust kuud, millest üks on juba
 imporditud. Nendega saab kontrollida, et korduv import ei tekita duplikaate.
 
+## Andmekvaliteet
+
+Andmekvaliteeti kontrollitakse neljal tasandil. Kõik leitud probleemid
+salvestatakse tabelisse `ops.data_issue` (koos rea numbri ja raskusastmega) ning
+need on igakuises impordi aruandes. Probleemide uurimiseks on päringud failis
+`sql/checks/data_quality_checks.sql`.
+
+| Tasand | Kus | Näited |
+|---|---|---|
+| Fail | Python, `file_checks.py`, `load_file.py` | päis, kodeering, tühi fail, juba imporditud fail, liiga palju vigaseid ridu, poolik kuu |
+| Kirje | Python, `row_checks.py` | kohustuslikud väljad, kuupäevad, koordinaadid, LSOA, identifikaator, tundmatud väärtused |
+| Ridade vahel | SQL, `sql/transform/*.sql` | duplikaadid, vastuolud sama Crime ID ridade vahel |
+| Andmestike vahel | SQL, `reporting.data_quality_summary` | tulemus ilma kuriteota, tulemus enne kuritegu |
+
+Raskusastmed:
+
+- `rejected`: rida ei jõua core'i;
+- `warning`: rida jõuab core'i, kuid väärtus vajab tähelepanu;
+- `info`: teadaolev omadus, nt eemaldatud duplikaat.
+
+### Failitaseme kontrollid
+
+| Kontroll | Käsitlus | Põhjendus |
+|---|---|---|
+| Fail on tühi, ainult päis või ei ole UTF-8 | fail -> `failed/` | Faili ei saa lugeda. |
+| Päis ei vasta ühelegi andmestikule, veerg puudub või on üleliigne | fail -> `failed/` | Puuduv veerg tähendaks andmete kadu, lisaveerg muutunud lähteformaati. Veergude järjekord võib erineda. |
+| Sama sisuga (MD5) fail on juba imporditud | vahele, fail -> `processed/` | Fail on töödeldud, uut infot pole. |
+| Üle 10% ridadest lükatakse tagasi | fail -> `failed/` | Nii palju vigu viitab vigasele failile, mitte üksikutele vigastele kirjetele. Piir: `ETL_MAX_REJECTED_SHARE`. |
+| Kuu kohta on alla 50% senistest ridadest | fail -> `failed/` | Kuu andmed asendatakse tervikuna; poolik fail ei tohi kustutada terviklikku kuud. Piir: `ETL_MIN_MONTH_SHARE`. |
+
+### Kirjetaseme kontrollid
+
+| Kontroll | Raskus | Põhjendus |
+|---|---|---|
+| Kohustuslik väli puudub (kuu, politsei, kuriteo liik; tulemuste Crime ID; läbiotsimise tüüp, aeg, tulemus) | rejected | Ilma nendeta ei saa rida analüüsis kasutada. |
+| Vigane kuu, kuupäev või ajavöönd, tulevikukuupäev | rejected | Aeg on kõigi analüüside alus. |
+| Vigane Crime ID (mitte 64 kuueteistkümnendmärki) | rejected | Crime ID on võti. |
+| Koordinaat ei ole arv, on väljaspool Suurbritanniat või ainult üks koordinaat | rejected | Vigane asukoht. |
+| Vigane LSOA kood või nimi, ainult kood või ainult nimi | rejected | Vigane asukoht. |
+| Veergude arv ei klapi | rejected | Rida on katki. |
+| Tõeväärtus ei ole `True`/`False` | rejected | Vigane väärtus. |
+| Tundmatu kategooria (nt uus kuriteoliik) | warning | Uus väärtus ei ole viga, kuid tähendab muutust allikas; see lisatakse klassifikaatorisse. |
+| Asukoht väljaspool Londonit | warning | Kuriteo registreeris Londoni politsei, rida jäetakse alles. |
+| Alati tühjas veerus (`Context`, `Policing operation`) on väärtus | warning | Veerg ei jõua core'i; väärtuse ilmumine tähendab, et andmed läheksid kaotsi. |
+| Crime ID puudub, kuid liik ei ole antisotsiaalne käitumine | warning | Identifikaator puudub tavaliselt ainult antisotsiaalsel käitumisel. |
+
+Lähteandmetes ühtegi rida tagasi ei lükatud. Kontrollide toimimist näitavad
+testid (`tests/test_checks.py`) ja README testistsenaariumid.
+
+### Lähteandmetes leitud probleemid
+
+Arvud on kolme lähtefaili täislaadimisest.
+
+| # | Probleem | Ulatus | Käsitlus | Põhjendus | Staatus |
+|---|---|---|---|---|---|
+| 1 | Täpsed duplikaatread | kuriteod ID-ga: 27 951 rida; tulemused: 154 644 rida | eemaldatakse, `info` | Sama kirje mitu korda. | otsustatud |
+| 2 | Identsed read ilma identifikaatorita | antisotsiaalne käitumine: 322 061 rida; läbiotsimised: 11 765 rida | jäetakse alles | Tõenäoliselt eraldi juhtumid: asukoht on anonüümitud lähima punktini, kuritegude aeg kuu täpsusega, läbiotsimised võivad olla grupi kaupa. Kustutamine alahindaks juhtumite arvu. | otsustatud |
+| 3 | Sama Crime ID mitmel real erineva viimase tulemusega | 64 933 ID-d | päris tulemus eelistatakse vahestaatusele (`Status update unavailable`, `Under investigation`, `Awaiting court outcome`, `Court result unavailable`); muidu faili esimene rida; iga konflikt `warning` | Ridade järjekord failis ei ole ajaline (esimene rida vastas tegelikule viimasele tulemusele 47%, viimane 36% juhtudest). Vahestaatused on täpselt need 4 kategooriat, mida tulemuste failis ei esine. | otsustatud |
+| 4 | Sama Crime ID mitmel real erineva kuriteoliigiga | 18 588 kuritegu | kõik liigid säilivad (`core.crime_crime_type`), `info` | Kombinatsioonid on loogilised (poevargus + vägivald, narkootikumid + relv): üks juhtum, mitu süütegu. Ühe liigi valimine alahindaks osa liike kuni 6%. Liikide kaupa summeerides on summa 0,7% suurem kui kuritegude arv. | otsustatud |
+| 5 | Asukoht puudub (`No Location`) | 34 678 rida (33 408 kuritegu) | asukoht `NULL`, analüüsis piirkond `(teadmata)` | Kuritegu on toimunud, ainult asukoht on teadmata. | otsustatud |
+| 6 | Asukoht väljaspool Londonit | 3 948 kuritegu, 279 omavalitsust (sh Wales) | jäetakse alles, `warning`; piirkond on vastav omavalitsus | Kuriteo registreeris Londoni politsei. Piirkond ei pea olema Londonis. | otsustatud |
+| 7 | Tänavanimi suurtähtedes (`STONE BUILDINGS` ja `Stone Buildings` samas punktis) | 31% ridadest | sama punkti kohta eelistatakse tavalist kirjapilti | Üks punkt, üks nimi. Alles jäi 223 suurtähtedes nime (nt teenumbrid `A3`), millel muud kuju polnud. | otsustatud |
+| 8 | Menetlustulemus, mille kuritegu andmetes pole | 30 046 tulemust (24 032 kuritegu) | jäetakse alles; välisvõtit kuriteole pole; `reporting.data_quality_summary` | 75% neist on andmete esimese 3 kuu tulemused: kuriteod on registreeritud enne 2014-06. | otsustatud |
+| 9 | Menetlustulemus on dateeritud enne kuriteo registreerimist | 848 tulemust (832 kuritegu, 0,06% tulemusega kuritegudest), 1 kuni 13 kuud varem | **Praegu:** küsimuses 4 jäetakse need kuriteod välja | Uurimise tulemus: varased tulemused on **valesti seotud kohtulahendid**. (1) Kõik 848 on kohtulahendid (nt `Offender sent to prison` 374), mitte politsei toimingud. (2) 776 kuriteol on muster „kohtulahend -> `Suspect charged` registreerimise kuul“ ja hilisemat kohtulahendit ei tule (2,1% vs 52,3% tavalistel süüdistusega kuritegudel). (3) Kuritegude failis on nende viimane tulemus `Court result unavailable` 93,7% juhtudest (tavaliselt 19,4%): allikas ise ei loe varast kohtulahendit selle kuriteo tulemuseks. (4) Kohtulahendid seob kuritegudega justiitsministeerium PNC andmetest ligikaudse sobitamisega (36 tunnuste kombinatsiooni, osa ilma kuriteo numbrita: kinnipidamise number, süüteo kood, kuupäev, postiindeks; [MoJ 2012](https://data.police.uk/about/#court-result-matching)). Korduvrikkuja varasema kohtuasja tulemus võib seega sattuda uuele kuriteole; see seletab ka narkootikumide (35% vs 7%), relvade ja „Other crime“ ülekaalu. Ümber kontrollitud: failid ei ole nihkes (sama 36 kuud, juhtumid ühtlaselt kõigis kuudes); kuriteo uuesti registreerimist ei kinnitanud (eelkäija samas kohas 24% vs kontrollgrupis 37%). Päringud: `sql/checks/data_quality_checks.sql` 1d–1f. Võimalused: (a) jätta kuritegu välja (praegu); (b) arvestada ainult registreerimise kuul või hiljem saadud tulemusi (soovitus: varased tulemused ei kuulu tõenäoliselt selle kuriteo juurde, ja kõigil 832 kuriteol on ka selline tulemus); (c) lugeda ajaks 0. Küsimust 3 see ei mõjuta: süüdistus on registreerimise kuul. | **otsustamata** |
+| 10 | Süüdistuse tõlgendus (küsimus 3) | kohtulahendiga kuriteod ilma süüdistuseta: 2 273 (0,1%) | **Praegu:** süüdistus = `Suspect charged` või `Suspect charged as part of another case` | 98,5% kohtulahendiga kuritegudest on ka süüdistuse tulemus. Ülejäänud said süüdistuse tõenäoliselt enne andmete algust. Võimalus: lugeda süüdistuseks ka kohtulahendid (`Offender sent to prison`, `Defendant found not guilty` jt). | **otsustamata** |
+| 11 | `Reported by` ja `Falls within` on kõigil ridadel võrdsed | kõik read | mõlemad säilivad | Metaandmete järgi on neil eri tähendus ja tulevikus võivad need erineda. | otsustatud |
+| 12 | Alati tühjad veerud (`Context`, `Policing operation`) | kõik read | core'i ei kanta, importija kontrollib, et need on tühjad | Metaandmed: *„Currently, for newly added CSVs, this is always empty.“* | otsustatud |
+| 13 | Läbiotsimise eesmärk puudub | 86 467 läbiotsimist (29%) | eesmärk `NULL`, küsimuses 5 rida `(teadmata)` | Väärtust ei saa tuletada. | otsustatud |
+| 14 | Läbiotsimise asukoht puudub | 192 008 läbiotsimist (63%) | asukoht `NULL` | Väärtust ei saa tuletada. Ükski analüüsiküsimus ei kasuta läbiotsimise asukohta. | otsustatud |
+| 15 | Metaandmete veerutüübid on ebausaldusväärsed (koordinaadid `sc:Text`) | kõik failid | tüübid tuletati andmete profileerimisel | Vt `docs/database.md`. | otsustatud |
+| 16 | Allikas võib kuu andmeid parandada või sama kuu korduvalt saata | - | failis olevate kuude andmed asendatakse tervikuna; poolik kuu lükatakse tagasi | Parandused jõuavad core'i ja korduv import ei tekita duplikaate. | otsustatud |
+
 ## Projekti struktuur
 
 ```
@@ -267,7 +342,8 @@ imporditud. Nendega saab kontrollida, et korduv import ei tekita duplikaate.
 ├── requirements.txt
 ├── sql/
 │   ├── init/                skeemid, tabelid ja aruandluse vaated (andmebaasi esimesel loomisel)
-│   └── transform/           staging -> core, üks fail andmestiku kohta
+│   ├── transform/           staging -> core, üks fail andmestiku kohta
+│   └── checks/              andmekvaliteedi probleemide uurimise päringud
 ├── src/etl/
 │   ├── scheduler.py         ajastaja (app konteineri põhiprotsess)
 │   ├── run_import.py        üks käivitus: incoming/ -> andmebaas -> processed/ või failed/
@@ -300,6 +376,11 @@ imporditud. Nendega saab kontrollida, et korduv import ei tekita duplikaate.
 | **Docker Compose** | Lahendus peab olema korratavalt käivitatav. Konteinerid tagavad sama PostgreSQL-i ja Pythoni versiooni igas masinas ning ajastus liigub koos lahendusega. |
 | **Kuupõhised failid** | Vastab päris allika avaldamisviisile ning võimaldab testida uute andmete saabumist, korduvat importi ja vigaseid faile. |
 | **Baidipõhine jagamine** | Jagamine ei tohi andmeid muuta, et kõik kvaliteediprobleemid jõuaksid importijani ja oleksid seal käsitletavad. |
+| **Staging + core + reporting** | Staging hoiab CSV ridu muutmata kujul, core on puhastatud relatsiooniline mudel, reporting sisaldab tõlgendusi (vaated). Eraldi vahekihti pole vaja, sest andmestikke on kolm. Andmemudel: `docs/database.md`. |
+| **Kirjekontroll Pythonis, ridadevahelised kontrollid SQL-is** | Iga rida kontrollitakse Pythonis faili lugemise ajal (ülesande nõue). Duplikaadid ja vastuolud on mitme rea omadus ning SQL teeb need hulgana kiiremini. |
+| **Fail = transaktsioon** | Vea korral ei jää core'i poolikuid andmeid. |
+| **Korduv import asendab kuu** | Allikas avaldab ja parandab andmeid kuu kaupa. Kuu asendamine tervikuna toob parandused kohale ega tekita duplikaate. |
+| **Ajastaja Pythoni tsüklina, mitte cron** | Töötab konteineris ilma lisateenusteta, käivitab impordi ka konteineri käivitumisel ja proovib vea korral uuesti. |
 
 ## Teadaolevad piirangud
 
@@ -307,7 +388,19 @@ imporditud. Nendega saab kontrollida, et korduv import ei tekita duplikaate.
   kuupõhiste failidega, mitte päris andmeallikaga.
 - Andmete jagamine eeldab, et CSV-väljad ei sisalda reavahetusi (lähteandmetes
   neid ei ole; vastasel juhul skript katkestab töö veateatega).
+- Andmed on kuu täpsusega, seega on aeg esimese menetlustulemuseni (küsimus 4)
+  kuudes ja 0 tähendab "samas kuus".
+- Viimaste kuude kuritegude menetlus võib veel kesta: nende süüdistuste osakaal
+  (küsimus 3) on madalam ja aeg tulemuseni lühem kui lõplikult.
+- Kuu andmed asendatakse impordil tervikuna, seega peab fail sisaldama kuu kõiki
+  ridu. Oluliselt väiksem kuu lükatakse tagasi (vt [Andmekvaliteet](#andmekvaliteet)).
+- Kolme originaalfaili täislaadimine võtab umbes 13 minutit (peamiselt
+  välisvõtmete kontroll 2 mln kuriteo korral). Kuufail imporditakse sekunditega.
+- Kui andmebaas ei ole kättesaadav, ei saa käivitust andmebaasi salvestada. Viga
+  on ajastaja logis (`docker compose logs app`) ja import proovitakse uuesti.
+- Küsimuse 4 päring võtab täisandmetel ~30 s. Dashboardi jaoks tasuks
+  analüüsivaated muuta materialiseeritud vaadeteks.
 
 ## AI kasutamine
 
-Täiendatakse töö lõpus.
+Kirjeldatud eraldi dokumendis (lisatakse töö lõpus).

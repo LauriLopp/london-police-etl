@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-police}
+      POSTGRES_USER: ${POSTGRES_USER:-etl}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-etl}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Käivitatakse ainult esimesel käivitusel (tühja andmemahu korral)
+      - ./sql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:-police}
+      PGUSER: ${POSTGRES_USER:-etl}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-etl}
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    # Ajutine: hiljem asendab selle igakuine ajastaja (scheduler).
+    command: ["sleep", "infinity"]
+
+volumes:
+  pgdata:

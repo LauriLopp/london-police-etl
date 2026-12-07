@@ -78,14 +78,7 @@
   "annotations": {
     "list": []
   },
-  "links": [
-    {
-      "title": "Impordi ülevaade",
-      "type": "link",
-      "url": "/d/police-import",
-      "icon": "dashboard"
-    }
-  ],
+  "links": [],
   "panels": [
     {
       "type": "row",

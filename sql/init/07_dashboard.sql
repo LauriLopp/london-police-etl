@@ -40,13 +40,6 @@ SELECT * FROM reporting.time_to_first_outcome;
 CREATE MATERIALIZED VIEW dashboard.search_arrest_rate_by_object AS
 SELECT * FROM reporting.search_arrest_rate_by_object;
 
--- Impordi aruandluse aeglasemad vaated (loevad core tabeleid)
-CREATE MATERIALIZED VIEW dashboard.core_volume_by_month AS
-SELECT * FROM reporting.core_volume_by_month;
-
-CREATE MATERIALIZED VIEW dashboard.data_quality_summary AS
-SELECT * FROM reporting.data_quality_summary;
-
 -- Värskendab kõik töölaua vaated. Kestus täisandmetel ~1 min.
 CREATE FUNCTION dashboard.refresh() RETURNS void
 LANGUAGE plpgsql AS $$

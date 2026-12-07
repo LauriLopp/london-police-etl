@@ -37,7 +37,7 @@ Lahendus koosneb kolmest Dockeri konteinerist:
 |---|---|
 | `db` | PostgreSQL 17. Esimesel käivitusel loob `sql/init/` skriptid skeemid ja tabelid. |
 | `app` | Python 3.12. Impordib andmed, kontrollib kvaliteeti, käivitab igakuise impordi. |
-| `grafana` | Grafana 11. Töölauad analüüsiküsimuste ja impordi ülevaatega (vt [Töölaud](#7-töölaud)). |
+| `grafana` | Grafana 11. Töölaud analüüsiküsimuste vastustega (vt [Töölaud](#7-töölaud)). |
 
 Andmevoog:
 
@@ -216,12 +216,15 @@ süüdistuste osakaal madalam ja aeg tulemuseni lühem.
 
 Grafana on aadressil <http://localhost:3000>
 
-| Töölaud | Sisu |
-|---|---|
-| **Londoni kuriteod: analüüs** | iga analüüsiküsimuse kohta vastus (arv või graafik) ning küsimustes 1–2 alusvaade tabelina; filtrid (küsimus 1): ajavahemik, piirkond, kuriteoliik |
-| **Impordi ülevaade** | viimase impordikuu näitajad, failid, vead, kvaliteediprobleemid, andmemaht kuude kaupa |
+Töölaud **Londoni kuriteod: analüüs** näitab iga analüüsiküsimuse kohta vastust
+(arv või graafik) ning küsimustes 1–2 alusvaadet tabelina. Filtrid (küsimus 1):
+ajavahemik, piirkond, kuriteoliik.
 
-Töölauad ja andmeallikas on failidena (`grafana/`) ning laaditakse Grafana
+Impordi ülevaate jaoks eraldi töölauda ei ole: kaalusime seda, kuid see kordaks
+igakuist impordi aruannet (vt [Impordi aruanne](#5-impordi-aruanne)) ega annaks
+sellele midagi juurde.
+
+Töölaud ja andmeallikas on failidena (`grafana/`) ning laaditakse Grafana
 käivitumisel; käsitsi seadistamist pole vaja.
 
 Töölaud loeb skeemi `dashboard` materialiseeritud vaateid
@@ -334,7 +337,7 @@ Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
 │   ├── staging.py           CSV laadimine staging'usse
 │   ├── transform.py         transformi SQL-i käivitamine
 │   └── datasets.py          andmestike veerukirjeldused
-├── grafana/                 töölauad ja andmeallikas (laaditakse Grafana käivitumisel)
+├── grafana/                 töölaud ja andmeallikas (laaditakse Grafana käivitumisel)
 ├── tests/                   kontrollide testid
 ├── scripts/
 │   ├── split_demo_data.py   lähteandmete jagamine kuupõhisteks failideks
@@ -366,7 +369,7 @@ Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
 | **Fail = transaktsioon** | Vea korral ei jää core'i poolikuid andmeid. |
 | **Korduv import asendab kuu** | Allikas avaldab ja parandab andmeid kuu kaupa. Kuu asendamine tervikuna toob parandused kohale ega tekita duplikaate. |
 | **Ajastaja Pythoni tsüklina, mitte cron** | Töötab konteineris ilma lisateenusteta, käivitab impordi ka konteineri käivitumisel ja proovib vea korral piiratud arv kordi uuesti. |
-| **Grafana + materialiseeritud vaated** | Töölauad on koodina versioonihalduses ja käivituvad koos lahendusega. Tõlgendused jäävad `reporting` vaadetesse, töölaud loeb nende materialiseeritud koopiaid, et avanemine oleks kiire. |
+| **Grafana + materialiseeritud vaated** | Töölaud on koodina versioonihalduses ja käivitub koos lahendusega. Tõlgendused jäävad `reporting` vaadetesse, töölaud loeb nende materialiseeritud koopiaid, et avanemine oleks kiire. |
 
 ## Teadaolevad piirangud
 

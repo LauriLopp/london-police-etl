@@ -48,7 +48,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-police}
       POSTGRES_USER: ${POSTGRES_USER:-etl}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-etl}
-      # Dashboardid on vaatamiseks ilma sisselogimiseta; muutmiseks admin.
+      # Töölauad on vaatamiseks ilma sisselogimiseta; muutmiseks admin.
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}

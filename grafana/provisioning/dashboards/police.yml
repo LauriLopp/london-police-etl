@@ -1,4 +1,4 @@
-# Dashboardid loetakse failidest (grafana/dashboards/*.json); muudatused tehakse failis.
+# Töölauad loetakse failidest (grafana/dashboards/*.json); muudatused tehakse failis.
 apiVersion: 1
 
 providers:

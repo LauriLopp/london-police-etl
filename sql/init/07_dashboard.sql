@@ -1,7 +1,7 @@
--- Dashboardi (Grafana) andmed: reporting vaadete materialiseeritud koopiad.
+-- Töölaua (Grafana) andmed: reporting vaadete materialiseeritud koopiad.
 --
 -- Analüüsivaated arvutavad tulemuse igal päringul uuesti (küsimus 4 ~30 s,
--- küsimus 3 ~9 s). Dashboard teeb ühe avamisega kümneid päringuid, seega
+-- küsimus 3 ~9 s). Töölaud teeb ühe avamisega kümneid päringuid, seega
 -- hoitakse tulemused materialiseeritud vaadetes. Need värskendatakse pärast iga
 -- impordi käivitust, kus vähemalt üks fail õnnestus (etl.run_import ->
 -- dashboard.refresh()).
@@ -15,7 +15,7 @@
 
 DROP SCHEMA IF EXISTS dashboard CASCADE;
 CREATE SCHEMA dashboard;
-COMMENT ON SCHEMA dashboard IS 'Grafana dashboardi materialiseeritud vaated';
+COMMENT ON SCHEMA dashboard IS 'Grafana töölaua materialiseeritud vaated';
 
 -- Analüüsiküsimused
 CREATE MATERIALIZED VIEW dashboard.crime_by_month_area_type AS
@@ -47,7 +47,7 @@ SELECT * FROM reporting.core_volume_by_month;
 CREATE MATERIALIZED VIEW dashboard.data_quality_summary AS
 SELECT * FROM reporting.data_quality_summary;
 
--- Värskendab kõik dashboardi vaated. Kestus täisandmetel ~1 min.
+-- Värskendab kõik töölaua vaated. Kestus täisandmetel ~1 min.
 CREATE FUNCTION dashboard.refresh() RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE

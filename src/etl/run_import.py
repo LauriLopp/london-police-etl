@@ -12,7 +12,7 @@ Sammud:
   5. Liigutab faili: õnnestunud ja juba imporditud -> processed/, vigane -> failed/.
      Kui andmebaas impordi ajal kaob, jääb fail incoming/ kausta ja imporditakse
      järgmisel käivitusel uuesti.
-  6. Kui vähemalt üks fail õnnestus, värskendab dashboardi materialiseeritud
+  6. Kui vähemalt üks fail õnnestus, värskendab töölaua materialiseeritud
      vaated (dashboard.refresh()).
 """
 
@@ -86,17 +86,17 @@ def _mark_interrupted(conn: psycopg.Connection) -> None:
 
 
 def refresh_dashboard(conn: psycopg.Connection) -> None:
-    """Värskendab dashboardi vaated. Viga ei muuda impordi tulemust: andmed on
+    """Värskendab töölaua vaated. Viga ei muuda impordi tulemust: andmed on
     juba salvestatud, vaated värskendatakse järgmisel õnnestunud käivitusel."""
     started = time.monotonic()
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT dashboard.refresh()")
         conn.commit()
-        log.info("Dashboardi vaated värskendatud (%.0f s)", time.monotonic() - started)
+        log.info("Töölaua vaated värskendatud (%.0f s)", time.monotonic() - started)
     except psycopg.Error as e:
         conn.rollback()
-        log.warning("Dashboardi vaadete värskendamine ebaõnnestus: %s", str(e).strip())
+        log.warning("Töölaua vaadete värskendamine ebaõnnestus: %s", str(e).strip())
 
 
 def run_import(trigger: str = "manual") -> str:

@@ -275,8 +275,6 @@ data/upcoming/
 └── manifest.json                        ridade arv, kuud ja MD5 iga faili kohta
 ```
 
-
-
 `overlap/` kausta failid sisaldavad kahte järjestikust kuud, millest üks on juba
 imporditud. Nendega saab kontrollida, et korduv import ei tekita duplikaate.
 
@@ -317,7 +315,7 @@ Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
 
 ```
 .
-├── docker-compose.yml       db- ja app-teenus
+├── docker-compose.yml       db-, app- ja grafana-teenus
 ├── Dockerfile               Pythoni rakenduse pilt
 ├── .env.example             keskkonnamuutujate näidis
 ├── requirements.txt
@@ -334,7 +332,7 @@ Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
 │   ├── staging.py           CSV laadimine staging'usse
 │   ├── transform.py         transformi SQL-i käivitamine
 │   └── datasets.py          andmestike veerukirjeldused
-├── grafana/                töölauad ja andmeallikas (laaditakse Grafana käivitumisel)
+├── grafana/                 töölauad ja andmeallikas (laaditakse Grafana käivitumisel)
 ├── tests/                   kontrollide testid
 ├── scripts/
 │   ├── split_demo_data.py   lähteandmete jagamine kuupõhisteks failideks

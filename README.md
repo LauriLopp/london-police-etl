@@ -18,12 +18,13 @@ automaatselt ning valmistab andmed analüüsiks ette.
 
 ## Lahenduse ülevaade
 
-Lahendus koosneb kahest Dockeri konteinerist:
+Lahendus koosneb kolmest Dockeri konteinerist:
 
 | Teenus | Roll |
 |---|---|
 | `db` | PostgreSQL 17. Esimesel käivitusel loob `sql/init/` skriptid skeemid ja tabelid. |
 | `app` | Python 3.12. Impordib andmed, kontrollib kvaliteeti, käivitab igakuise impordi. |
+| `grafana` | Grafana 11. Dashboardid analüüsiküsimuste ja impordi ülevaatega (vt [Dashboard](#7-dashboard)). |
 
 Andmevoog:
 
@@ -196,6 +197,38 @@ Tõlgendused:
 Viimaste kuude kuritegude menetlus võib veel kesta, mistõttu on nende
 süüdistuste osakaal madalam ja aeg tulemuseni lühem.
 
+### 7. Dashboard
+
+Grafana on aadressil <http://localhost:3000> (vaatamiseks sisselogimist pole vaja,
+muutmiseks `admin` / `admin`). Dashboardid:
+
+| Dashboard | Sisu |
+|---|---|
+| **Londoni kuriteod: analüüs** | iga analüüsiküsimuse kohta vastus (arv või graafik) ning küsimustes 1–2 alusvaade tabelina; filtrid (küsimus 1): ajavahemik, piirkond, kuriteoliik |
+| **Impordi ülevaade** | viimase impordikuu näitajad, failid, vead, kvaliteediprobleemid, andmemaht kuude kaupa |
+
+Dashboardid ja andmeallikas on failidena (`grafana/`) ning laaditakse Grafana
+käivitumisel; käsitsi seadistamist pole vaja.
+
+Dashboard loeb skeemi `dashboard` materialiseeritud vaateid
+(`sql/init/07_dashboard.sql`), mis on `reporting` vaadete koopiad: analüüsivaated
+arvutavad tulemuse igal päringul uuesti (küsimus 4 ~30 s). Vaated värskendatakse
+automaatselt pärast iga impordi käivitust, kus vähemalt üks fail õnnestus
+(~40 s). Käsitsi värskendamine:
+
+```bash
+docker compose exec db psql -U etl -d police -c "SELECT dashboard.refresh()"
+```
+
+Olemasolevale andmebaasile (loodud enne `07_dashboard.sql` faili) tuleb vaated
+luua käsitsi; sama kehtib pärast `05` või `06` faili uuesti käivitamist, sest
+need kustutavad sõltuvad vaated:
+
+```bash
+docker compose exec -T db psql -U etl -d police < sql/init/07_dashboard.sql
+docker compose exec db psql -U etl -d police -c "SELECT dashboard.refresh()"
+```
+
 ### Testid
 
 ```bash
@@ -288,7 +321,7 @@ Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
 ├── .env.example             keskkonnamuutujate näidis
 ├── requirements.txt
 ├── sql/
-│   ├── init/                skeemid, tabelid ja aruandluse vaated (andmebaasi esimesel loomisel)
+│   ├── init/                skeemid, tabelid, aruandluse ja dashboardi vaated (andmebaasi esimesel loomisel)
 │   └── transform/           staging -> core, üks fail andmestiku kohta
 ├── src/etl/
 │   ├── scheduler.py         ajastaja (app konteineri põhiprotsess)
@@ -300,6 +333,7 @@ Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
 │   ├── staging.py           CSV laadimine staging'usse
 │   ├── transform.py         transformi SQL-i käivitamine
 │   └── datasets.py          andmestike veerukirjeldused
+├── grafana/                dashboardid ja andmeallikas (laaditakse Grafana käivitumisel)
 ├── tests/                   kontrollide testid
 ├── scripts/
 │   ├── split_demo_data.py   lähteandmete jagamine kuupõhisteks failideks
@@ -330,6 +364,7 @@ Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
 | **Fail = transaktsioon** | Vea korral ei jää core'i poolikuid andmeid. |
 | **Korduv import asendab kuu** | Allikas avaldab ja parandab andmeid kuu kaupa. Kuu asendamine tervikuna toob parandused kohale ega tekita duplikaate. |
 | **Ajastaja Pythoni tsüklina, mitte cron** | Töötab konteineris ilma lisateenusteta, käivitab impordi ka konteineri käivitumisel ja proovib vea korral uuesti. |
+| **Grafana + materialiseeritud vaated** | Dashboardid on koodina versioonihalduses ja käivituvad koos lahendusega. Tõlgendused jäävad `reporting` vaadetesse, dashboard loeb nende materialiseeritud koopiaid, et avanemine oleks kiire. |
 
 ## Teadaolevad piirangud
 
@@ -347,8 +382,10 @@ Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
   välisvõtmete kontroll 2 mln kuriteo korral). Kuufail imporditakse sekunditega.
 - Kui andmebaas ei ole kättesaadav, ei saa käivitust andmebaasi salvestada. Viga
   on ajastaja logis (`docker compose logs app`) ja import proovitakse uuesti.
-- Küsimuse 4 päring võtab täisandmetel ~30 s. Dashboardi jaoks tasuks
-  analüüsivaated muuta materialiseeritud vaadeteks.
+- Küsimuse 4 päring (`reporting.time_to_first_outcome`) võtab täisandmetel ~30 s.
+  Dashboard kasutab materialiseeritud koopiat, mis värskendatakse pärast importi.
+- Grafana kasutab importijaga sama andmebaasikasutajat; tootmises peaks
+  dashboardil olema ainult lugemisõigusega kasutaja.
 
 ## AI kasutamine
 

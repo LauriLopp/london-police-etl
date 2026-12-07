@@ -12,6 +12,8 @@ Sammud:
   5. Liigutab faili: õnnestunud ja juba imporditud -> processed/, vigane -> failed/.
      Kui andmebaas impordi ajal kaob, jääb fail incoming/ kausta ja imporditakse
      järgmisel käivitusel uuesti.
+  6. Kui vähemalt üks fail õnnestus, värskendab dashboardi materialiseeritud
+     vaated (dashboard.refresh()).
 """
 
 from __future__ import annotations
@@ -83,6 +85,20 @@ def _mark_interrupted(conn: psycopg.Connection) -> None:
     conn.commit()
 
 
+def refresh_dashboard(conn: psycopg.Connection) -> None:
+    """Värskendab dashboardi vaated. Viga ei muuda impordi tulemust: andmed on
+    juba salvestatud, vaated värskendatakse järgmisel õnnestunud käivitusel."""
+    started = time.monotonic()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT dashboard.refresh()")
+        conn.commit()
+        log.info("Dashboardi vaated värskendatud (%.0f s)", time.monotonic() - started)
+    except psycopg.Error as e:
+        conn.rollback()
+        log.warning("Dashboardi vaadete värskendamine ebaõnnestus: %s", str(e).strip())
+
+
 def run_import(trigger: str = "manual") -> str:
     """Käivitab impordi. Tagastab käivituse staatuse."""
     for d in (INCOMING_DIR, PROCESSED_DIR, FAILED_DIR):
@@ -129,6 +145,8 @@ def run_import(trigger: str = "manual") -> str:
             conn.commit()
             log.info("Käivitus %d lõppes: %s (õnnestus %d, ebaõnnestus %d, vahele jäeti %d)",
                      run_id, run_status, counts["success"], counts["failed"], counts["skipped"])
+            if counts["success"]:
+                refresh_dashboard(conn)
             return run_status
         finally:
             if not conn.closed:

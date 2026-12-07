@@ -1,0 +1,800 @@
+{
+  "uid": "police-analysis",
+  "title": "Londoni kuriteod: analüüs",
+  "description": "Vastused kodutöö viiele analüüsiküsimusele (reporting vaated, materialiseeritud skeemis dashboard).",
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "tags": [
+    "police"
+  ],
+  "timezone": "utc",
+  "graphTooltip": 1,
+  "refresh": "",
+  "liveNow": false,
+  "time": {
+    "from": "2014-06-01T00:00:00Z",
+    "to": "2017-06-01T00:00:00Z"
+  },
+  "timepicker": {
+    "hidden": false
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "area",
+        "label": "Piirkond",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "police-db"
+        },
+        "query": "SELECT DISTINCT area FROM dashboard.crime_by_month_area_type ORDER BY 1",
+        "definition": "SELECT DISTINCT area FROM dashboard.crime_by_month_area_type ORDER BY 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1,
+        "hide": 0,
+        "options": []
+      },
+      {
+        "name": "crime_type",
+        "label": "Kuriteoliik",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "police-db"
+        },
+        "query": "SELECT DISTINCT crime_type FROM dashboard.crime_by_month_area_type ORDER BY 1",
+        "definition": "SELECT DISTINCT crime_type FROM dashboard.crime_by_month_area_type ORDER BY 1",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1,
+        "hide": 0,
+        "options": []
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "Impordi ülevaade",
+      "type": "link",
+      "url": "/d/police-import",
+      "icon": "dashboard"
+    }
+  ],
+  "panels": [
+    {
+      "type": "row",
+      "id": 1,
+      "title": "1. Kuriteod kuude, piirkondade ja kuriteoliikide lõikes",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "id": 2,
+      "title": "Kuriteod kuude kaupa",
+      "description": "Filtrid: ajavahemik, piirkond, kuriteoliik. Mitme liigiga kuritegu loetakse iga liigi all.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "police-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "police-db"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT month::timestamptz AS time, sum(crimes) AS \"Kuriteod\" FROM dashboard.crime_by_month_area_type WHERE $__timeFilter(month) AND area IN ($area) AND crime_type IN ($crime_type) GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "min": 0,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "pointSize": 8,
+            "axisSoftMin": 0,
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Kuriteod"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "type": "table",
+      "id": 3,
+      "title": "Kuriteod kuu, piirkonna ja liigi kaupa",
+      "description": "Vaade reporting.crime_by_month_area_type. Piirkond = omavalitsus; (teadmata) = asukoht puudub.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "police-db"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "police-db"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT to_char(month, 'YYYY-MM') AS kuu, area AS piirkond, crime_type AS liik, crimes AS kuriteod FROM dashboard.crime_by_month_area_type WHERE $__timeFilter(month) AND area IN ($area) AND crime_type IN ($crime_type) ORDER BY month DESC, crimes DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": true
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "type": "row",
+      "id": 4,
+      "title": "2. Muutus võrreldes eelmise aasta sama kuuga",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "barchart",
+      "id": 5,
+      "title": "Muutus, %",
+      "description": "Sinine = vähenemine, punane = kasv. Esimesel andmeaastal võrdlus puudub.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "police-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "police-db"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT to_char(month, 'YYYY-MM') AS kuu, change_pct AS \"muutus, %\" FROM dashboard.crime_yoy_by_month WHERE $__timeFilter(month) AND change_pct IS NOT NULL ORDER BY month"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#338ced",
+                "value": null
+              },
+              {
+                "color": "#eb6263",
+                "value": 0
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 90,
+            "lineWidth": 0,
+            "gradientMode": "none",
+            "axisSoftMin": 0
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "vertical",
+        "xField": "kuu",
+        "showValue": "never",
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "xTickLabelRotation": -45,
+        "xTickLabelSpacing": 0,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "colorByField": null
+      }
+    },
+    {
+      "type": "table",
+      "id": 6,
+      "title": "Kuriteod ja eelmise aasta sama kuu",
+      "description": "Vaade reporting.crime_yoy_by_month (liigiti: crime_yoy_by_month_type).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "police-db"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "police-db"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT to_char(month, 'YYYY-MM') AS kuu, crimes AS kuriteod, crimes_prev_year AS \"eelmine aasta\", change AS muutus, change_pct AS \"muutus, %\" FROM dashboard.crime_yoy_by_month WHERE $__timeFilter(month) ORDER BY month DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": true
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "muutus, %"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "type": "row",
+      "id": 7,
+      "title": "3. Süüdistuseni jõudnud identifikaatoriga kuriteod",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "id": 8,
+      "title": "Süüdistuse osakaal",
+      "description": "Alus: Crime ID-ga kuriteod. Süüdistus = tulemus 'Suspect charged' või 'Suspect charged as part of another case'. Kogu periood (ajavahemiku ja liigi filter ei mõju).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "police-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 6,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "police-db"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT charge_rate_pct AS \"osakaal\" FROM dashboard.charge_rate_by_crime_type WHERE crime_type = '(kõik)'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "barchart",
+      "id": 9,
+      "title": "Süüdistuse osakaal kuriteoliigi kaupa, %",
+      "description": "Alus: Crime ID-ga kuriteod. Süüdistus = tulemus 'Suspect charged' või 'Suspect charged as part of another case'. Kogu periood (ajavahemiku ja liigi filter ei mõju).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "police-db"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 23,
+        "w": 18,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "police-db"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT crime_type AS liik, charge_rate_pct AS \"osakaal, %\" FROM dashboard.charge_rate_by_crime_type WHERE crime_type <> '(kõik)' ORDER BY 2 DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#338ced",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 90,
+            "lineWidth": 0,
+            "gradientMode": "none",
+            "axisSoftMin": 0
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "xField": "liik",
+        "showValue": "always",
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "colorByField": null
+      }
+    },
+    {
+      "type": "row",
+      "id": 10,
+      "title": "4. Aeg registreerimisest esimese menetlustulemuseni",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "id": 11,
+      "title": "Keskmine aeg, kuud",
+      "description": "Kuudes (andmed on kuu täpsusega; 0 = samas kuus). Arvesse lähevad ainult registreerimise kuul või hiljem saadud tulemused. Kogu periood (ajavahemiku ja liigi filter ei mõju).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "police-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 6,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "police-db"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT avg_months AS keskmine FROM dashboard.time_to_first_outcome WHERE crime_type = '(kõik)'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "barchart",
+      "id": 12,
+      "title": "Keskmine aeg kuriteoliigi kaupa, kuud",
+      "description": "Kuudes (andmed on kuu täpsusega; 0 = samas kuus). Arvesse lähevad ainult registreerimise kuul või hiljem saadud tulemused. Kogu periood (ajavahemiku ja liigi filter ei mõju).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "police-db"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 33,
+        "w": 18,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "police-db"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT crime_type AS liik, avg_months AS \"keskmine, kuud\" FROM dashboard.time_to_first_outcome WHERE crime_type <> '(kõik)' ORDER BY 2 DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#338ced",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 90,
+            "lineWidth": 0,
+            "gradientMode": "none",
+            "axisSoftMin": 0
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "xField": "liik",
+        "showValue": "always",
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "colorByField": null
+      }
+    },
+    {
+      "type": "row",
+      "id": 13,
+      "title": "5. Vahistamisega lõppenud läbiotsimised eesmärgi järgi",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "id": 14,
+      "title": "Vahistamise osakaal",
+      "description": "Vahistamine = tulemus 'Suspect arrested'; eesmärk = 'Object of search'; (teadmata) = eesmärk puudub. Väikese läbiotsimiste arvuga eesmärkide osakaal on ebakindel (arv on nime järel sulgudes). Kogu periood (ajavahemiku ja liigi filter ei mõju).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "police-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 6,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "police-db"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT arrest_rate_pct AS osakaal FROM dashboard.search_arrest_rate_by_object WHERE object_of_search = '(kõik)'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "barchart",
+      "id": 15,
+      "title": "Vahistamise osakaal eesmärgi järgi, %",
+      "description": "Vahistamine = tulemus 'Suspect arrested'; eesmärk = 'Object of search'; (teadmata) = eesmärk puudub. Väikese läbiotsimiste arvuga eesmärkide osakaal on ebakindel (arv on nime järel sulgudes). Kogu periood (ajavahemiku ja liigi filter ei mõju).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "police-db"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 43,
+        "w": 18,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "police-db"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT object_of_search || ' (' || to_char(searches, 'FM999G999') || ')' AS \"eesmärk (läbiotsimisi)\", arrest_rate_pct AS \"osakaal, %\" FROM dashboard.search_arrest_rate_by_object WHERE object_of_search <> '(kõik)' ORDER BY 2 DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#338ced",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 90,
+            "lineWidth": 0,
+            "gradientMode": "none",
+            "axisSoftMin": 0
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "xField": "eesmärk (läbiotsimisi)",
+        "showValue": "always",
+        "barWidth": 0.8,
+        "groupWidth": 0.7,
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "colorByField": null
+      }
+    }
+  ]
+}

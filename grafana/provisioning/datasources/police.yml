@@ -1,0 +1,16 @@
+# Andmeallikas: sama PostgreSQL, mida kasutab importija (docker-compose db teenus).
+apiVersion: 1
+
+datasources:
+  - name: police
+    uid: police-db
+    type: grafana-postgresql-datasource
+    url: db:5432
+    user: ${POSTGRES_USER}
+    isDefault: true
+    jsonData:
+      database: ${POSTGRES_DB}
+      sslmode: disable
+      postgresVersion: 1700
+    secureJsonData:
+      password: ${POSTGRES_PASSWORD}

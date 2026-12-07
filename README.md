@@ -347,6 +347,7 @@ Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
 └── docs/
     ├── database.md          andmemudel (staging, core, ops)
     ├── data_quality.md      andmekvaliteedi kontrollid, leitud probleemid ja otsused
+    ├── ai_usage.md          AI kasutamise kirjeldus
     └── london-police-records-metadata.json   lähteandmete metaandmed (Kaggle)
 ```
 
@@ -388,4 +389,5 @@ Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
 
 ## AI kasutamine
 
-Tehisintellekti kasutamine on kirjeldatud eraldi dokumendis.
+Tehisintellekti kasutamine on
+kirjeldatud dokumendis [docs/ai_usage.md](docs/ai_usage.md).

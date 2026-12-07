@@ -3,7 +3,7 @@
 Kasutus (käsitsi; ajastaja kutsub sama funktsiooni välja kord kuus):
     python -m etl.run_import
 
-Samm-sammult:
+Sammud:
   1. Kontrollib, et teine import samal ajal ei käi (PostgreSQL advisory lock).
   2. Märgib eelmisest katkenud käivitusest jäänud 'running' failid ebaõnnestunuks.
   3. Leiab incoming/ kaustast CSV failid. Kuritegude failid imporditakse enne

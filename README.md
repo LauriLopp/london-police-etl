@@ -5,11 +5,6 @@ SMIT-i andmeinseneri kodutöö. Lahendus impordib Londoni politsei avaandmed
 andmebaasi, kontrollib andmekvaliteeti, impordib uusi andmeid igakuiselt
 automaatselt ning valmistab andmed analüüsiks ette.
 
-> **Seis:** töö käib. Valmis on Dockeri keskkond, andmebaasi struktuur
-> (staging, core, ops), import koos faili- ja kirjetaseme kontrollidega,
-> staging -> core transform, igakuine ajastatud import, impordi aruandlus ja
-> analüüsivaated.
-
 ## Sisukord
 
 1. [Lahenduse ülevaade](#lahenduse-ülevaade)
@@ -113,7 +108,7 @@ proovib uuesti 5 minuti pärast. Ajastaja logi: `docker compose logs -f app`.
 
 ```bash
 docker compose exec app python scripts/release_month.py 2014-06   # upcoming/ -> incoming/
-docker compose exec app python -m etl.run_import                  # käivita kohe, ära oota kuu algust
+docker compose exec app python -m etl.run_import                  # käivita kohe
 ```
 
 Ilma teise käsuta impordib ajastaja failid järgmisel ajastatud käivitusel.
@@ -126,18 +121,6 @@ cp data/source/Police_records/*.csv data/incoming/
 docker compose exec app python -m etl.run_import
 ```
 
-**Testistsenaariumid:**
-
-| Stsenaarium | Käsk | Oodatav tulemus |
-|---|---|---|
-| Uus kuu | `release_month.py 2014-07` + `run_import` | failid `processed/` kaustas, andmed core'is |
-| Sama fail uuesti | `release_month.py 2014-07` + `run_import` | "vahele jäetud" (sama MD5), core ei muutu |
-| Kattuvad kuud | `release_month.py --overlap` + `run_import` | mõlema kuu andmed asendatakse; kuude ridade arv on sama mis kuufailidest |
-| Parandatud kuu | muuda kuufaili ridu ja kopeeri see `incoming/` kausta | kuu andmed asendatakse parandatud failiga |
-| Poolik kuu | `head -1001 data/upcoming/street_2014-07.csv > data/incoming/x.csv` | fail `failed/` kaustas (`month_shrunk`), kuu jääb puutumata |
-| Vigane fail | `echo "foo,bar" > data/incoming/x.csv` + `run_import` | fail `failed/` kaustas, põhjus `ops.data_issue` tabelis |
-| Andmebaas maas | `docker compose stop db`, oota, `docker compose start db` | ajastaja proovib uuesti, failid imporditakse |
-
 ### 5. Impordi aruanne
 
 Igakuine ülevaade impordi tulemustest: käivitused, failid, imporditud andmete
@@ -146,6 +129,7 @@ maht, andmekvaliteedi probleemid ja vead.
 ```bash
 docker compose exec app python -m etl.report            # jooksev kuu
 docker compose exec app python -m etl.report 2026-12    # valitud kuu
+docker compose exec app python -m etl.report 2026-12 --save # salvesta aruanne kausta data/reports/
 ```
 
 Ajastaja salvestab jooksva kuu aruande pärast iga käivitust faili
@@ -167,47 +151,50 @@ ja `ops.data_issue` (probleemid koos rea numbritega).
 
 ### 6. Analüüsipäringud
 
-Viis küsimust on vaadetena `reporting` skeemis (`sql/init/06_reporting_analysis.sql`):
-
-| Küsimus | Vaade |
-|---|---|
-| 1. Kuriteod kuude, piirkondade ja liikide lõikes | `reporting.crime_by_month_area_type` |
-| 2. Muutus võrreldes eelmise aasta sama kuuga | `reporting.crime_yoy_by_month`, `reporting.crime_yoy_by_month_type` |
-| 3. Süüdistuseni jõudnud identifikaatoriga kuritegude osakaal | `reporting.charge_rate_by_crime_type`, `reporting.charge_rate_by_month` |
-| 4. Keskmine aeg registreerimisest esimese menetlustulemuseni | `reporting.time_to_first_outcome` |
-| 5. Vahistamisega lõppenud läbiotsimiste osakaal eesmärgi järgi | `reporting.search_arrest_rate_by_object` |
-
-Näited:
+Iga küsimuse vastus on vaade `reporting` skeemis
+(`sql/init/06_reporting_analysis.sql`). Vastuse saab ühe päringuga:
 
 ```sql
--- 1. Westminsteri vargused 2016. aastal
-SELECT * FROM reporting.crime_by_month_area_type
-WHERE area = 'Westminster' AND crime_type = 'Other theft' AND month >= '2016-01-01' AND month < '2017-01-01'
-ORDER BY month;
+-- 1. Kui palju kuritegusid registreeritakse kuude, piirkondade ja kuriteoliikide lõikes?
+SELECT * FROM reporting.crime_by_month_area_type ORDER BY month, area, crime_type;
 
--- 2. Kõik kuud koos muutusega
-SELECT * FROM reporting.crime_yoy_by_month ORDER BY month;
+-- 2. Kuidas on registreeritud kuritegude arv muutunud võrreldes eelmise aasta sama kuuga?
+SELECT * FROM reporting.crime_yoy_by_month ORDER BY month;                    -- kokku
+SELECT * FROM reporting.crime_yoy_by_month_type ORDER BY month, crime_type;   -- liigiti
 
--- 3.–5. Kokkuvõte ja liigid
-SELECT * FROM reporting.charge_rate_by_crime_type ORDER BY identified_crimes DESC;
-SELECT * FROM reporting.time_to_first_outcome ORDER BY crimes_with_outcome DESC;
-SELECT * FROM reporting.search_arrest_rate_by_object ORDER BY searches DESC;
+-- 3. Kui suur osa identifikaatoriga kuritegudest on viinud süüdistuse esitamiseni?
+SELECT * FROM reporting.charge_rate_by_crime_type;      -- rida '(kõik)' = vastus, teised liigiti
+SELECT * FROM reporting.charge_rate_by_month ORDER BY month;
+
+-- 4. Kui palju aega kulub keskmiselt kuriteo registreerimisest esimese menetlustulemuseni?
+SELECT * FROM reporting.time_to_first_outcome;          -- rida '(kõik)' = vastus, teised liigiti
+
+-- 5. Kui suur osa läbiotsimistest lõpeb vahistamisega, lähtudes läbiotsimise eesmärgist?
+SELECT * FROM reporting.search_arrest_rate_by_object ORDER BY searches DESC;  -- '(kõik)' = kokku
 ```
+
+Vastused täisandmetel (2014-06 … 2017-05):
+
+| Küsimus | Vastus |
+|---|---|
+| 1 | 2 849 871 kuritegu; vaates kuu × piirkond × liik |
+| 2 | nt 2017-05: 88 089 kuritegu, +4,2% võrreldes 2016-05-ga (84 533) |
+| 3 | 10,39% (222 593 / 2 141 607 identifikaatoriga kuriteost) |
+| 4 | keskmiselt 1,20 kuud, mediaan 1 kuu; 42,0% kuritegudest saab tulemuse samas kuus |
+| 5 | 19,54% (59 130 / 302 623 läbiotsimisest); eesmärgi kaupa 0–50% |
 
 Tõlgendused:
 
-- **Piirkond** on omavalitsus (Londonis linnaosa), mis tuletatakse LSOA nimest.
-  Asukohata kuriteod on piirkonnas `(teadmata)`.
-- **Mitme liigiga kuritegu** loetakse iga liigi all. Kuritegude koguarv on vaates
-  `crime_yoy_by_month`.
-- **Süüdistus** tähendab tulemust `Suspect charged` või `Suspect charged as part
-  of another case`.
-- **Aeg esimese tulemuseni** on kuudes, sest andmed on kuu täpsusega. Arvesse
-  lähevad ainult registreerimise kuul või hiljem saadud tulemused; varasemad on
-  valesti sobitatud kohtulahendid (vt [Tulemus enne kuriteo registreerimist](docs/data_quality.md#tulemus-enne-kuriteo-registreerimist)).
-- **Vahistamine** tähendab tulemust `Suspect arrested`, **eesmärk** on `Object of search`.
-- Viimaste kuude kuritegude menetlus võib veel kesta, mistõttu on nende
-  süüdistuste osakaal madalam ja aeg tulemuseni lühem.
+| Mõiste | Tähendus |
+|---|---|
+| Piirkond | Omavalitsus (Londonis linnaosa), tuletatud LSOA nimest. Asukohata kuriteod on piirkonnas `(teadmata)`. |
+| Kuriteoliik | Mitme liigiga kuritegu loetakse iga liigi all, seega on liikide summa suurem kui kuritegude arv. Kuritegude koguarv on vaates `crime_yoy_by_month`. |
+| Süüdistus | Menetlustulemus `Suspect charged` või `Suspect charged as part of another case`. |
+| Aeg esimese tulemuseni | Kuudes (andmed on kuu täpsusega; 0 = samas kuus). Arvesse lähevad ainult registreerimise kuul või hiljem saadud tulemused; varasemad on valesti sobitatud kohtulahendid (vt [Tulemus enne kuriteo registreerimist](docs/data_quality.md#tulemus-enne-kuriteo-registreerimist)). |
+| Vahistamine | Läbiotsimise tulemus `Suspect arrested`; eesmärk on veerg `Object of search`. |
+
+Viimaste kuude kuritegude menetlus võib veel kesta, mistõttu on nende
+süüdistuste osakaal madalam ja aeg tulemuseni lühem.
 
 ### Testid
 
@@ -254,10 +241,7 @@ data/upcoming/
 └── manifest.json                        ridade arv, kuud ja MD5 iga faili kohta
 ```
 
-Kuu määratakse veerust `Month` (kuriteod ja menetlustulemused) või `Date`
-(läbiotsimised). Read kopeeritakse baidi täpsusega, et jagamine ei muudaks
-andmeid. Skript kontrollib lõpus, et väljundfailide ridade ja baitide summa
-võrdub lähtefailiga ning et iga rea kuu vastab failinimele.
+
 
 `overlap/` kausta failid sisaldavad kahte järjestikust kuud, millest üks on juba
 imporditud. Nendega saab kontrollida, et korduv import ei tekita duplikaate.
@@ -288,7 +272,7 @@ Olulisemad otsused:
 - **Sama Crime ID mitmel real:** viimase tulemusena eelistatakse päris tulemust
   vahestaatusele; kõik kuriteoliigid säilivad (`core.crime_crime_type`).
 - **Tulemus enne kuriteo registreerimist** (848 tulemust) on valesti sobitatud
-  kohtulahend; küsimuses 4 seda ei arvestata.
+  kohtulahend; analüüsis seda ei arvestata.
 - **Korduv import** asendab failis olevate kuude andmed; poolik kuu lükatakse
   tagasi.
 
@@ -337,12 +321,12 @@ Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
 
 | Valik | Põhjendus |
 |---|---|
-| **Python + SQL, ilma dbt ja Airflow'ta** | Ülesanne nõuab impordi, kvaliteedikontrolli ja automatiseerimise tegemist Pythonis. dbt katab ainult transformatsioonid ning Airflow oleks ühe igakuise töö jaoks liiga raske. Kui lahendus kasvaks (rohkem allikaid, mudeleid, meeskond), tasuks need üle vaadata. |
+| **Python + SQL, ilma dbt ja Airflow'ta** | Ülesanne nõuab impordi, kvaliteedikontrolli ja automatiseerimise tegemist Pythonis. dbt katab ainult transformatsioonid ning Airflow oleks ühe igakuise töö jaoks liiga keerukas. |
 | **Docker Compose** | Lahendus peab olema korratavalt käivitatav. Konteinerid tagavad sama PostgreSQL-i ja Pythoni versiooni igas masinas ning ajastus liigub koos lahendusega. |
 | **Kuupõhised failid** | Vastab päris allika avaldamisviisile ning võimaldab testida uute andmete saabumist, korduvat importi ja vigaseid faile. |
 | **Baidipõhine jagamine** | Jagamine ei tohi andmeid muuta, et kõik kvaliteediprobleemid jõuaksid importijani ja oleksid seal käsitletavad. |
 | **Staging + core + reporting** | Staging hoiab CSV ridu muutmata kujul, core on puhastatud relatsiooniline mudel, reporting sisaldab tõlgendusi (vaated). Eraldi vahekihti pole vaja, sest andmestikke on kolm. Andmemudel: [docs/database.md](docs/database.md). |
-| **Kirjekontroll Pythonis, ridadevahelised kontrollid SQL-is** | Iga rida kontrollitakse Pythonis faili lugemise ajal (ülesande nõue). Duplikaadid ja vastuolud on mitme rea omadus ning SQL teeb need hulgana kiiremini. Kontrollid: [docs/data_quality.md](docs/data_quality.md). |
+| **Kirjekontroll Pythonis, ridadevahelised kontrollid SQL-is** | Iga rida kontrollitakse Pythonis faili lugemise ajal (ülesande nõue). Duplikaadid ja vastuolud on mitme rea omadus, mida on mugavam lahendada SQL-is. Kontrollid: [docs/data_quality.md](docs/data_quality.md). |
 | **Fail = transaktsioon** | Vea korral ei jää core'i poolikuid andmeid. |
 | **Korduv import asendab kuu** | Allikas avaldab ja parandab andmeid kuu kaupa. Kuu asendamine tervikuna toob parandused kohale ega tekita duplikaate. |
 | **Ajastaja Pythoni tsüklina, mitte cron** | Töötab konteineris ilma lisateenusteta, käivitab impordi ka konteineri käivitumisel ja proovib vea korral uuesti. |
@@ -368,4 +352,4 @@ Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
 
 ## AI kasutamine
 
-Kirjeldatud eraldi dokumendis (lisatakse töö lõpus).
+Tehisintellekti kasutamine on kirjeldatud eraldi dokumendis.

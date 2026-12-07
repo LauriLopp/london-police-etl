@@ -1,9 +1,4 @@
--- Analüüsivaated (ülesanne 5): vastused viiele küsimusele.
--- Tõlgendusreeglid (mis on süüdistus, vahistamine jne) on siin, mitte core'is.
--- Kunstlikud read on sulgudes: '(kõik)' = kokku, '(teadmata)' = väärtus puudub.
---
--- Faili saab uuesti käivitada ka olemasoleval andmebaasil (vaated luuakse uuesti):
---   psql -f sql/init/06_reporting_analysis.sql
+-- Analüüsivaated: vastused viiele küsimusele.
 
 DROP VIEW IF EXISTS reporting.crime_by_month_area_type, reporting.crime_yoy_by_month,
     reporting.crime_yoy_by_month_type, reporting.charge_rate_by_crime_type,
@@ -17,7 +12,7 @@ DROP VIEW IF EXISTS reporting.crime_by_month_area_type, reporting.crime_yoy_by_m
 -- =========================================================================
 -- Piirkond = omavalitsus (Londonis linnaosa), tuletatud LSOA nimest.
 -- NB: kuritegu, millel on mitu liiki, loetakse iga liigi all. Liikide summa on
--- seetõttu ~0,7% suurem kui kuritegude arv; koguarv on vaates
+-- seetõttu suurem kui kuritegude arv; koguarv on vaates
 -- crime_yoy_by_month (loetud tabelist core.crime).
 CREATE VIEW reporting.crime_by_month_area_type AS
 SELECT c.month,
@@ -133,11 +128,6 @@ GROUP BY c.month;
 -- kuriteo kuu (0 = samas kuus). Arvesse lähevad kuriteod, millel on vähemalt
 -- üks tulemus.
 -- Arvestatakse ainult tulemusi, mis on saadud registreerimise kuul või hiljem.
--- Varasemad tulemused (848 tulemust, 832 kuritegu) on kohtulahendid, mille
--- justiitsministeerium on PNC andmetest kuriteoga ligikaudselt sobitanud ja mis
--- kuuluvad tõenäoliselt sama isiku varasema kohtuasja juurde
--- (docs/data_quality.md, "Tulemus enne kuriteo registreerimist"). Kõigil neil
--- kuritegudel on ka hilisem tulemus, seega ükski kuritegu välja ei jää.
 -- NB: andmete lõpus registreeritud kuritegude pikad menetlused ei ole veel
 -- tulemuseni jõudnud, mis vähendab keskmist.
 CREATE VIEW reporting.time_to_first_outcome AS

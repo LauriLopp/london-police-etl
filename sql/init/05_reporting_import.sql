@@ -1,13 +1,10 @@
--- Impordi aruandlus (ülesanne 4): vaated ops skeemi tabelite peale.
+-- Impordi aruandlus: vaated ops skeemi tabelite peale.
 -- Impordikuu = kuu, millal import toimus (mitte andmete kuu).
 --
 -- Kasutus:
 --   SELECT * FROM reporting.import_monthly_summary;          -- kuude kaupa
 --   SELECT * FROM reporting.import_file_summary WHERE import_month = '2026-12-01';
---   python -m etl.report 2026-12                             -- sama tekstina
---
--- Faili saab uuesti käivitada ka olemasoleval andmebaasil (vaated luuakse uuesti):
---   psql -f sql/init/05_reporting_import.sql
+--   docker compose exec app python -m etl.report 2026-12     -- kuu aruanne Markdownina (kõigi allolevate vaadete põhjal)
 
 DROP VIEW IF EXISTS reporting.import_file_summary, reporting.import_monthly_summary,
     reporting.import_issue_summary, reporting.import_errors,

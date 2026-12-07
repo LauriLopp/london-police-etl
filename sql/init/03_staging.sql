@@ -1,6 +1,6 @@
 -- Staging: CSV read muutmata kujul, kõik veerud tekstina.
 -- Tabel tühjendatakse iga faili impordi alguses, seega sisaldab see korraga
--- ainult ühe faili ridu. Tühi CSV väli salvestatakse tühja stringina ('').
+-- ainult ühe faili ridu.
 
 CREATE TABLE staging.street (
     import_file_id          bigint  NOT NULL,

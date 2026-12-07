@@ -70,6 +70,10 @@ puhul ei anna see lisaväärtust.
 ### Eeldused
 
 - Docker koos Docker Compose'iga (Windowsis Docker Desktop koos WSL 2 integratsiooniga)
+- **Windowsis:** klooni projekt WSL-i failisüsteemi (nt WSL terminalis `~/london-police-etl`,
+  Exploreris `\\wsl$\Ubuntu\home\...`), mitte Windowsi kausta (`C:\...`). Windowsi
+  kaustast töötab lahendus samuti, kuid andmete jagamine on seal oluliselt
+  aeglasem (vt [Teadaolevad piirangud](#teadaolevad-piirangud)).
 - Lähteandmed: [London Police Records (Kaggle)](https://www.kaggle.com/datasets/sohier/london-police-records)
 
 ### 1. Lähteandmed
@@ -391,6 +395,15 @@ Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
   järgmisel ajastatud ajal).
 - Küsimuse 4 päring (`reporting.time_to_first_outcome`) võtab täisandmetel ~30 s.
   Töölaud kasutab materialiseeritud koopiat, mis värskendatakse pärast importi.
+- Windowsis on failidega töötavad sammud aeglasemad, kui projekt asub Windowsi kaustas (`C:\...`):
+  konteinerid töötavad Linuxi virtuaalmasinas ja iga failipöördumine `data/`
+  kaustas läbib Windowsi ja VM-i vahelise failijagamise. Enim mõjutab see
+  andmete jagamist, mis on peaaegu ainult failide lugemine ja kirjutamine
+  (Linuxis ~1 min, Windowsi kaustast mitu korda kauem).
+  Võimalik lahenduse oleks kopeerida `data/` kaust Dockeri
+  andmemahtu (volume): failid kopeeritaks sinna üks kord ja edasine
+  töö toimuks Linuxi failisüsteemis. Seda ei tehtud, sest siis ei oleks
+  andmefailid enam tavalise kaustana nähtavad.
 - Grafana kasutab importijaga sama andmebaasikasutajat; tootmises peaks
   töölaual olema ainult lugemisõigusega kasutaja.
 

@@ -47,6 +47,11 @@ DATASETS = [
 
 INVALID_MONTH = "invalid-month"  # kasutatakse, kui kuud ei õnnestu tuvastada
 
+# Faili puhvri suurus. Vaikimisi 8 KB tähendaks Windowsis (Docker Desktop, projekt
+# Windowsi kaustas) iga 8 KB järel eraldi failisüsteemi pöördumist üle VM-i piiri;
+# suurem puhver vähendab pöördumisi ~128 korda.
+BUFFER_SIZE = 1024 * 1024
+
 
 @dataclass
 class SplitStats:
@@ -81,7 +86,7 @@ def split_dataset(ds: Dataset, src_dir: Path, out_dir: Path) -> SplitStats:
     stats = SplitStats(source_bytes=src.stat().st_size)
     handles = {}
 
-    with src.open("rb") as fh:
+    with src.open("rb", buffering=BUFFER_SIZE) as fh:
         header = fh.readline()
         stats.source_bytes -= len(header)
         idx = parse_line(header, 1, src).index(ds.date_column)
@@ -91,7 +96,7 @@ def split_dataset(ds: Dataset, src_dir: Path, out_dir: Path) -> SplitStats:
             month = month_of(row[idx]) if idx < len(row) else INVALID_MONTH
             out = handles.get(month)
             if out is None:
-                out = handles[month] = (out_dir / f"{ds.name}_{month}.csv").open("wb")
+                out = handles[month] = (out_dir / f"{ds.name}_{month}.csv").open("wb", buffering=BUFFER_SIZE)
                 out.write(header)
                 stats.rows[month] = 0
             out.write(line)
@@ -112,13 +117,13 @@ def write_overlap(ds: Dataset, out_dir: Path, first: str) -> Path | None:
         return None
     target = out_dir / "overlap" / f"{ds.name}_{first}_{second}.csv"
     target.parent.mkdir(exist_ok=True)
-    with target.open("wb") as out:
+    with target.open("wb", buffering=BUFFER_SIZE) as out:
         for i, p in enumerate(parts):
-            with p.open("rb") as fh:
+            with p.open("rb", buffering=BUFFER_SIZE) as fh:
                 header = fh.readline()
                 if i == 0:
                     out.write(header)
-                shutil.copyfileobj(fh, out)
+                shutil.copyfileobj(fh, out, BUFFER_SIZE)
     return target
 
 
@@ -127,7 +132,7 @@ def file_info(path: Path, ds: Dataset) -> dict:
     md5 = hashlib.md5()
     months: set[str] = set()
     rows = 0
-    with path.open("rb") as fh:
+    with path.open("rb", buffering=BUFFER_SIZE) as fh:
         header = fh.readline()
         md5.update(header)
         idx = parse_line(header, 1, path).index(ds.date_column)

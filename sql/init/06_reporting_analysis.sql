@@ -90,7 +90,7 @@ WITH charged AS (
 SELECT '(kõik)'                                                    AS crime_type,
        count(*)                                                    AS identified_crimes,
        count(*) FILTER (WHERE is_charged)                          AS charged_crimes,
-       round(100.0 * count(*) FILTER (WHERE is_charged) / count(*), 2) AS charge_rate_pct
+       round(100.0 * count(*) FILTER (WHERE is_charged) / nullif(count(*), 0), 2) AS charge_rate_pct
 FROM base
 UNION ALL
 SELECT ct.name,
@@ -147,7 +147,7 @@ SELECT '(kõik)'                                                AS crime_type,
        count(*)                                                AS crimes_with_outcome,
        round(avg(months), 2)                                   AS avg_months,
        percentile_cont(0.5) WITHIN GROUP (ORDER BY months)     AS median_months,
-       round(100.0 * count(*) FILTER (WHERE months = 0) / count(*), 1) AS same_month_pct,
+       round(100.0 * count(*) FILTER (WHERE months = 0) / nullif(count(*), 0), 1) AS same_month_pct,
        max(months)                                             AS max_months
 FROM valid
 UNION ALL
@@ -173,7 +173,7 @@ SELECT CASE WHEN grouping(so.name) = 1 THEN '(kõik)'
             ELSE coalesce(so.name, '(teadmata)') END                  AS object_of_search,
        count(*)                                                      AS searches,
        count(*) FILTER (WHERE sr.name = 'Suspect arrested')          AS arrests,
-       round(100.0 * count(*) FILTER (WHERE sr.name = 'Suspect arrested') / count(*), 2)
+       round(100.0 * count(*) FILTER (WHERE sr.name = 'Suspect arrested') / nullif(count(*), 0), 2)
                                                                      AS arrest_rate_pct
 FROM core.stop_search s
 JOIN core.search_outcome sr     ON sr.search_outcome_id = s.search_outcome_id

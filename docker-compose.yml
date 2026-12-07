@@ -30,6 +30,7 @@ services:
       ETL_RUN_HOUR: ${ETL_RUN_HOUR:-6}
       ETL_INTERVAL_SECONDS: ${ETL_INTERVAL_SECONDS:-}
       ETL_RETRY_SECONDS: ${ETL_RETRY_SECONDS:-300}
+      ETL_MAX_RETRIES: ${ETL_MAX_RETRIES:-5}
     volumes:
       - .:/app
     depends_on:

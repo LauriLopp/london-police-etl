@@ -116,7 +116,9 @@ käivitus:
    `data/failed/` (vigane fail).
 
 Kui andmebaas pole kättesaadav, jäävad failid `incoming/` kausta ja import
-proovib uuesti 5 minuti pärast. Ajastaja logi: `docker compose logs -f app`.
+proovib uuesti kuni 5 korda järjest, iga kord kaks korda pikema vahega (5, 10, 20,
+40 ja 80 minuti pärast, kokku ~2,5 tundi). Seejärel jääb import ootama järgmist
+ajastatud käivitust (või konteineri taaskäivitust). Ajastaja logi: `docker compose logs -f app`.
 
 **Uue kuu saabumise simuleerimine:**
 
@@ -363,7 +365,7 @@ Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
 | **Kirjekontroll Pythonis, ridadevahelised kontrollid SQL-is** | Iga rida kontrollitakse Pythonis faili lugemise ajal (ülesande nõue). Duplikaadid ja vastuolud on mitme rea omadus, mida on mugavam lahendada SQL-is. Kontrollid: [docs/data_quality.md](docs/data_quality.md). |
 | **Fail = transaktsioon** | Vea korral ei jää core'i poolikuid andmeid. |
 | **Korduv import asendab kuu** | Allikas avaldab ja parandab andmeid kuu kaupa. Kuu asendamine tervikuna toob parandused kohale ega tekita duplikaate. |
-| **Ajastaja Pythoni tsüklina, mitte cron** | Töötab konteineris ilma lisateenusteta, käivitab impordi ka konteineri käivitumisel ja proovib vea korral uuesti. |
+| **Ajastaja Pythoni tsüklina, mitte cron** | Töötab konteineris ilma lisateenusteta, käivitab impordi ka konteineri käivitumisel ja proovib vea korral piiratud arv kordi uuesti. |
 | **Grafana + materialiseeritud vaated** | Töölauad on koodina versioonihalduses ja käivituvad koos lahendusega. Tõlgendused jäävad `reporting` vaadetesse, töölaud loeb nende materialiseeritud koopiaid, et avanemine oleks kiire. |
 
 ## Teadaolevad piirangud
@@ -381,7 +383,9 @@ Kontrollide tabelid, kõik leitud probleemid ja otsuste põhjendused:
 - Kolme originaalfaili täislaadimine võtab umbes 15 minutit (peamiselt
   välisvõtmete kontroll 2 mln kuriteo korral). Kuufail imporditakse sekunditega.
 - Kui andmebaas ei ole kättesaadav, ei saa käivitust andmebaasi salvestada. Viga
-  on ajastaja logis (`docker compose logs app`) ja import proovitakse uuesti.
+  on ajastaja logis (`docker compose logs app`) ja import proovitakse uuesti
+  (vaikimisi kuni 5 korda kahekordistuva vahega 5 minutist 80 minutini, seejärel
+  järgmisel ajastatud ajal).
 - Küsimuse 4 päring (`reporting.time_to_first_outcome`) võtab täisandmetel ~30 s.
   Töölaud kasutab materialiseeritud koopiat, mis värskendatakse pärast importi.
 - Grafana kasutab importijaga sama andmebaasikasutajat; tootmises peaks

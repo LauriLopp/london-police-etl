@@ -32,8 +32,11 @@ RUN_DAY = int(os.environ.get("ETL_RUN_DAY", "1"))
 RUN_HOUR = int(os.environ.get("ETL_RUN_HOUR", "6"))
 INTERVAL_SECONDS = int(os.environ.get("ETL_INTERVAL_SECONDS") or 0)
 # Kui import ebaõnnestub (nt andmebaas pole kättesaadav), proovitakse uuesti
-# selle aja pärast, mitte alles järgmisel kuul.
+# kuni MAX_RETRIES korda järjest. Esimene ooteaeg on RETRY_SECONDS ja see
+# kahekordistub iga katsega (5, 10, 20, 40, 80 min). Seejärel oodatakse
+# järgmist ajastatud käivitust, et püsiv viga ei täidaks logi korduvate katsetega.
 RETRY_SECONDS = int(os.environ.get("ETL_RETRY_SECONDS", "300"))
+MAX_RETRIES = int(os.environ.get("ETL_MAX_RETRIES", "5"))
 
 # Igakuised impordi aruanded (etl.report).
 REPORTS_DIR = DATA_DIR / "reports"
